@@ -1,0 +1,20 @@
+{
+  "events": [
+    { "id": "click_pat", "type": "onClick", "weight": 10, "action": null, "cooldownMs": 5000 },
+    { "id": "click_confused", "type": "onClick", "weight": 4, "action": null, "cooldownMs": 8000 },
+    { "id": "click_sleepy", "type": "onClick", "weight": 9, "action": null, "cooldownMs": 10000 },
+
+    { "id": "dbl_joy", "type": "onDoubleClick", "weight": 10, "action": null, "cooldownMs": 8000 },
+    { "id": "dbl_shy", "type": "onDoubleClick", "weight": 5, "action": null, "cooldownMs": 12000 },
+
+    { "id": "drag_whoa", "type": "onDragStart", "weight": 10, "action": null, "cooldownMs": 5000 },
+    { "id": "drag_fly", "type": "onDragStart", "weight": 6, "action": null, "cooldownMs": 8000 },
+
+    { "id": "dragend_dizzy", "type": "onDragEnd", "weight": 10, "action": null, "cooldownMs": 8000 },
+    { "id": "dragend_thanks", "type": "onDragEnd", "weight": 6, "action": null, "cooldownMs": 10000 },
+
+    { "id": "idle_walk", "type": "onIdle", "weight": 20, "action": "walk", "move": true, "cooldownMs": 15000 },
+    { "id": "idle_peck", "type": "onIdle", "weight": 10, "action": "peck", "cooldownMs": 15000 },
+    { "id": "idle_doze", "type": "onIdle", "weight": 6, "action": "doze", "cooldownMs": 300000 }
+  ]
+}

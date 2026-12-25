@@ -1,0 +1,244 @@
+// 设置窗口：读取配置渲染界面，改动即时生效
+const $ = (id) => document.getElementById(id);
+
+// 像素字体只有「字号 × 显示缩放」正好是设计尺寸(12px)的整数倍时才不发虚。
+// 150% 缩放下 12px 会落到 18 设备像素（1.5 倍），改用 16px（24 设备像素，2 倍）反而清晰。
+(function fitPixelFont() {
+  const dpr = window.devicePixelRatio || 1;
+  let fs = 12;
+  for (const k of [1, 2, 3]) {
+    const s = (12 * k) / dpr;
+    if (s >= 11 && s <= 17) { fs = s; break; }
+  }
+  document.documentElement.style.setProperty('--fs', fs + 'px');
+})();
+
+let skins = [];
+let currentSkinId = null;
+let petName = '坤';            // 小鸡的名字（主进程里限制 8 个字，空则回落「坤」）
+const PET_NAME_DEFAULT = '坤';
+const SCALE_MIN = 1;
+const SCALE_MAX = 8;
+
+function fileUrl(p) {
+  return 'file:///' + p.replace(/\\/g, '/').replace(/^\//, '');
+}
+
+// ---------- 好感爱心 ----------
+let lastAffinityDesc = '';   // 好感状态文案（含小鸡名字，改名时要跟着替换）
+
+function fmtAffinity(v) {
+  const n = Number(v) || 0;
+  return Number.isInteger(n) ? String(n) : n.toFixed(1);
+}
+
+// a.value 是 0~5、0.5 一档；每颗心按 整颗 / 半颗 / 空心 三张整图切换，
+// 不做宽度裁切，切口永远落在整数像素列上（见 style.css .heart）
+function renderAffinity(a) {
+  if (!a) return;
+  const wrap = $('affinity-stars');
+  wrap.innerHTML = '';
+  for (let i = 0; i < a.max; i++) {
+    const ratio = Math.max(0, Math.min(1, a.value - i));
+    const heart = document.createElement('span');
+    heart.className = 'heart' + (ratio >= 1 ? ' is-full' : ratio >= 0.5 ? ' is-half' : '');
+    wrap.appendChild(heart);
+  }
+  $('affinity-value').textContent = fmtAffinity(a.value) + ' / ' + a.max;
+  lastAffinityDesc = a.desc || '';
+  $('affinity-desc').textContent = lastAffinityDesc;
+}
+
+function renderScale(v) {
+  $('scale').value = v;
+  $('scale-label').textContent = v + 'x';
+  // 滑杆已填充部分的比例（直角样式用渐变模拟 Win10 的蓝色填充）
+  const ratio = ((v - SCALE_MIN) / (SCALE_MAX - SCALE_MIN)) * 100;
+  $('scale').style.setProperty('--fill', ratio + '%');
+}
+
+// 皮肤显示名：清单里给了 nameTemplate 就用它拼（棕棕{name} / 棕{name}宝），否则用原名
+function skinLabel(k) {
+  const tpl = k.nameTemplate || '';
+  return tpl ? tpl.replace(/\{name\}/g, petName) : k.name;
+}
+
+// 页面文案里的 {name} 占位（好感小标题、缩放说明、行为说明、关于页……）
+function applyNameTexts() {
+  document.querySelectorAll('[data-tpl]').forEach((el) => {
+    el.textContent = el.dataset.tpl.replace(/\{name\}/g, petName);
+  });
+}
+
+// 改名的统一收口：页面文案 + 皮肤名 + 好感状态行（主进程生成的文案里也带名字）
+function applyNameChange(oldName, newName) {
+  applyNameTexts();
+  updateSkinLabels();
+  if (lastAffinityDesc) {
+    if (oldName) lastAffinityDesc = lastAffinityDesc.split(oldName).join(newName);
+    $('affinity-desc').textContent = lastAffinityDesc;
+  }
+}
+
+// 改名时只改文字，不重建整个网格（避免预览图反复重载闪一下）
+function updateSkinLabels() {
+  Array.from($('skin-list').children).forEach((item, i) => {
+    const k = skins[i];
+    if (!k) return;
+    const label = skinLabel(k);
+    const span = item.querySelector('span');
+    if (span) span.textContent = label;
+    item.title = label;
+  });
+}
+
+function renderSkins(currentId) {
+  const list = $('skin-list');
+  currentSkinId = currentId;
+  list.innerHTML = '';
+  for (const k of skins) {
+    const item = document.createElement('div');
+    item.className = 'skin-item' + (k.id === currentId ? ' is-active' : '');
+    item.title = skinLabel(k);
+    const img = document.createElement('img');
+    img.src = fileUrl(k.preview);
+    img.onerror = () => { img.style.visibility = 'hidden'; };
+    const name = document.createElement('span');
+    name.textContent = skinLabel(k);
+    item.appendChild(img);
+    item.appendChild(name);
+    item.addEventListener('click', () => {
+      window.settingsAPI.set({ skinId: k.id }).then((res) => {
+        if (res && res.config) renderSkins(res.config.skinId);
+      });
+    });
+    list.appendChild(item);
+  }
+}
+
+// 高度贴合当前页内容：把窗口下方多余空白收掉（切页时同步）
+// 结构：body 6px 外边距 → .window 3px 边框 → 标题栏 → 内容区
+function pageHeight(page) {
+  const content = $('content');
+  const pb = parseFloat(getComputedStyle(content).paddingBottom) || 0;
+  const cRect = content.getBoundingClientRect();
+  const pRect = page.getBoundingClientRect();
+  return pRect.bottom - cRect.top + content.scrollTop + pb;
+}
+
+// 窗口高度固定为「最高那一页」的高度：切页不再缩放窗口，尺寸一次算定。
+// 量高的做法：逐页临时切成可见、量完立刻还原，全在同一帧内完成，不会闪。
+function fitFixedHeight() {
+  const pages = Array.from(document.querySelectorAll('.page'));
+  if (!pages.length) return;
+  const current = document.querySelector('.page.is-active') || pages[0];
+  let tallest = 0;
+  for (const p of pages) {
+    pages.forEach((x) => x.classList.toggle('is-active', x === p));
+    tallest = Math.max(tallest, pageHeight(p));
+  }
+  pages.forEach((x) => x.classList.toggle('is-active', x === current));
+
+  const titlebar = document.querySelector('.titlebar');
+  const chrome = 12 + 6; // body 上下 6px + .window 上下 3px
+  window.settingsAPI.fitHeight(Math.ceil(chrome + titlebar.offsetHeight + tallest) + 1);
+}
+
+// 等一帧再量：字体已按 DPI 校正、皮肤图与导航都渲染完，量出来才准
+function fitSoon() {
+  requestAnimationFrame(() => requestAnimationFrame(fitFixedHeight));
+}
+
+// 左侧导航切换页面（Win10 单窗口多页）：只换内容、滚动归零，窗口大小不变
+function setupNav() {
+  const items = Array.from(document.querySelectorAll('.nav-item'));
+  items.forEach((item) => {
+    item.addEventListener('click', () => {
+      items.forEach((i) => i.classList.toggle('is-active', i === item));
+      document.querySelectorAll('.page').forEach((p) => {
+        p.classList.toggle('is-active', p.id === 'page-' + item.dataset.page);
+      });
+      $('content').scrollTop = 0;
+    });
+  });
+}
+
+// 改名输入框：打字即时改预览名，停手 200ms 落盘；清空则回落到默认名
+function setupNameInput() {
+  const input = $('pet-name');
+  const normalize = (v) => String(v || '').trim().slice(0, 8) || PET_NAME_DEFAULT;
+  input.value = petName;
+  let timer = null;
+
+  input.addEventListener('input', () => {
+    const v = normalize(input.value);
+    if (v !== petName) { const old = petName; petName = v; applyNameChange(old, v); }
+    clearTimeout(timer);
+    timer = setTimeout(() => window.settingsAPI.set({ petName }), 200);
+  });
+  // 回车/失焦时收口：输入框里显示规范后的名字
+  input.addEventListener('blur', () => {
+    const v = normalize(input.value);
+    input.value = v;
+    if (v !== petName) { const old = petName; petName = v; applyNameChange(old, v); }
+    clearTimeout(timer);
+    window.settingsAPI.set({ petName: v });
+    // 名字变长可能让文案多占一行：收口后按新的最高页重新定高，避免内容被窗口裁掉
+    fitSoon();
+  });
+  input.addEventListener('keydown', (e) => { if (e.key === 'Enter') input.blur(); });
+}
+
+async function init() {
+  setupNav();
+
+  const data = await window.settingsAPI.get();
+  skins = data.skins || [];
+  const c = data.config;
+
+  petName = String(c.petName || '').trim() || PET_NAME_DEFAULT;
+  applyNameTexts();
+  renderSkins(c.skinId);
+  setupNameInput();
+  renderScale(c.scale);
+  renderAffinity(data.affinity);
+  $('locked').checked = c.locked;
+  $('taskbarSnap').checked = c.taskbarSnap;
+  $('autoLaunch').checked = c.autoLaunch;
+
+  // 改动即时生效
+  $('scale').addEventListener('input', (e) => {
+    const v = parseInt(e.target.value, 10);
+    renderScale(v);
+    window.settingsAPI.set({ scale: v });
+  });
+
+  $('locked').addEventListener('change', (e) => {
+    window.settingsAPI.set({ locked: e.target.checked });
+  });
+
+  $('taskbarSnap').addEventListener('change', (e) => {
+    window.settingsAPI.set({ taskbarSnap: e.target.checked });
+  });
+
+  $('autoLaunch').addEventListener('change', (e) => {
+    window.settingsAPI.set({ autoLaunch: e.target.checked });
+  });
+
+  $('quit').addEventListener('click', () => window.settingsAPI.quitApp());
+
+  // 自绘标题栏：关闭按钮（窗口是无边框的）
+  $('close').addEventListener('click', () => window.close());
+
+  // 窗口开着时点击桌宠 → 爱心实时更新
+  window.settingsAPI.onAffinity(renderAffinity);
+
+  // 首屏渲染完成后定高：像素字体加载完行高才准确，提前量会偏小
+  if (document.fonts && document.fonts.ready) {
+    document.fonts.ready.then(fitSoon, fitSoon);
+  } else {
+    fitSoon();
+  }
+}
+
+init();

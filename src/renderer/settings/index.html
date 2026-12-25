@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="window">
+    <header class="titlebar">
+      <h1 class="title">设置</h1>
+      <button class="close" id="close" title="关闭">
+        <svg viewBox="0 0 12 12" width="12" height="12" shape-rendering="crispEdges" aria-hidden="true">
+          <g fill="currentColor">
+            <rect x="2" y="2" width="2" height="2" /><rect x="3" y="3" width="2" height="2" />
+            <rect x="4" y="4" width="2" height="2" /><rect x="5" y="5" width="2" height="2" />
+            <rect x="6" y="6" width="2" height="2" /><rect x="7" y="7" width="2" height="2" />
+            <rect x="8" y="2" width="2" height="2" /><rect x="7" y="3" width="2" height="2" />
+            <rect x="6" y="4" width="2" height="2" /><rect x="4" y="6" width="2" height="2" />
+            <rect x="3" y="7" width="2" height="2" /><rect x="2" y="8" width="2" height="2" />
+          </g>
+        </svg>
+      </button>
+    </header>
+
+    <div class="shell">
+      <nav class="nav" id="nav">
+        <button class="nav-item is-active" data-page="appearance"><span class="nav-icon" aria-hidden="true"></span>外观</button>
+        <button class="nav-item" data-page="affinity"><span class="nav-icon" aria-hidden="true"></span>好感</button>
+        <button class="nav-item" data-page="behavior"><span class="nav-icon" aria-hidden="true"></span>行为</button>
+        <button class="nav-item" data-page="about"><span class="nav-icon" aria-hidden="true"></span>关于</button>
+      </nav>
+
+      <main class="content" id="content">
+        <!-- 外观 -->
+        <section class="page is-active" id="page-appearance">
+          <div class="page-head is-split">
+            <div class="head-main">
+              <h2>外观</h2>
+              <p>换皮肤、调大小。</p>
+            </div>
+            <label class="name-field">
+              <span>名字</span>
+              <input type="text" id="pet-name" maxlength="8" spellcheck="false" autocomplete="off" />
+            </label>
+          </div>
+
+          <h3 class="group">皮肤</h3>
+          <div class="card">
+            <div class="skin-grid" id="skin-list"></div>
+          </div>
+
+          <h3 class="group">显示大小</h3>
+          <div class="card">
+            <div class="row is-tight">
+              <div class="row-main">
+                <div class="row-title">缩放倍数</div>
+              </div>
+              <input type="range" id="scale" min="1" max="8" step="1" />
+              <output class="value" id="scale-label">4x</output>
+            </div>
+            <div class="row-note" data-tpl="能把{name}变大变小的神奇魔法">能把坤变大变小的神奇魔法</div>
+          </div>
+        </section>
+
+        <!-- 好感 -->
+        <section class="page" id="page-affinity">
+          <div class="page-head">
+            <h2>好感</h2>
+            <p data-tpl="每天都来摸摸{name}吧">每天都来摸摸坤吧</p>
+          </div>
+
+          <h3 class="group">当前好感</h3>
+          <div class="card">
+            <div class="affinity">
+              <div class="hearts" id="affinity-stars"></div>
+              <div class="affinity-meta">
+                <span class="affinity-value" id="affinity-value">0 / 5</span>
+                <span class="affinity-desc" id="affinity-desc"></span>
+              </div>
+            </div>
+          </div>
+
+          <h3 class="group">规则</h3>
+          <div class="card">
+            <div class="row">
+              <div class="row-main">
+                <div class="row-title">每次点击 +0.5 颗心</div>
+                <div class="row-desc" data-tpl="单击或双击{name}都算一次点击。">单击或双击坤都算一次点击。</div>
+              </div>
+            </div>
+            <div class="row">
+              <div class="row-main">
+                <div class="row-title">每天最多 +0.5 颗心</div>
+                <div class="row-desc">当天拿到后不再增加，过了零点恢复。</div>
+              </div>
+            </div>
+            <div class="row">
+              <div class="row-main">
+                <div class="row-title">满 5 颗心</div>
+                <div class="row-desc">共 10 档，每天一档，最快十天满心。</div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 行为 -->
+        <section class="page" id="page-behavior">
+          <div class="page-head">
+            <h2>行为</h2>
+            <p data-tpl="{name}要待在那？">坤要待在那？</p>
+          </div>
+
+          <h3 class="group">移动</h3>
+          <div class="card">
+            <div class="row">
+              <div class="row-main">
+                <div class="row-title">位置固定</div>
+                <div class="row-desc" data-tpl="拖不动{name}，{name}也不会自己走动。">拖不动坤，坤也不会自己走动。</div>
+              </div>
+              <label class="check">
+                <input type="checkbox" id="locked" />
+                <span class="box">
+                  <svg viewBox="0 0 12 12" shape-rendering="crispEdges" aria-hidden="true">
+                    <g fill="currentColor">
+                      <rect x="2" y="5" width="2" height="2" /><rect x="3" y="6" width="2" height="2" />
+                      <rect x="4" y="7" width="2" height="2" /><rect x="5" y="8" width="2" height="2" />
+                      <rect x="6" y="7" width="2" height="2" /><rect x="7" y="6" width="2" height="2" />
+                      <rect x="8" y="5" width="2" height="2" /><rect x="9" y="4" width="2" height="2" />
+                      <rect x="10" y="3" width="2" height="2" />
+                    </g>
+                  </svg>
+                </span>
+              </label>
+            </div>
+            <div class="row">
+              <div class="row-main">
+                <div class="row-title">任务栏吸附</div>
+                <div class="row-desc">贴着任务栏上沿，只沿水平方向移动。</div>
+              </div>
+              <label class="check">
+                <input type="checkbox" id="taskbarSnap" />
+                <span class="box">
+                  <svg viewBox="0 0 12 12" shape-rendering="crispEdges" aria-hidden="true">
+                    <g fill="currentColor">
+                      <rect x="2" y="5" width="2" height="2" /><rect x="3" y="6" width="2" height="2" />
+                      <rect x="4" y="7" width="2" height="2" /><rect x="5" y="8" width="2" height="2" />
+                      <rect x="6" y="7" width="2" height="2" /><rect x="7" y="6" width="2" height="2" />
+                      <rect x="8" y="5" width="2" height="2" /><rect x="9" y="4" width="2" height="2" />
+                      <rect x="10" y="3" width="2" height="2" />
+                    </g>
+                  </svg>
+                </span>
+              </label>
+            </div>
+          </div>
+
+          <h3 class="group">启动</h3>
+          <div class="card">
+            <div class="row">
+              <div class="row-main">
+                <div class="row-title">开机自启动</div>
+                <div class="row-desc" data-tpl="登录 Windows 后自动把{name}叫起来。">登录 Windows 后自动把坤叫起来。</div>
+              </div>
+              <label class="check">
+                <input type="checkbox" id="autoLaunch" />
+                <span class="box">
+                  <svg viewBox="0 0 12 12" shape-rendering="crispEdges" aria-hidden="true">
+                    <g fill="currentColor">
+                      <rect x="2" y="5" width="2" height="2" /><rect x="3" y="6" width="2" height="2" />
+                      <rect x="4" y="7" width="2" height="2" /><rect x="5" y="8" width="2" height="2" />
+                      <rect x="6" y="7" width="2" height="2" /><rect x="7" y="6" width="2" height="2" />
+                      <rect x="8" y="5" width="2" height="2" /><rect x="9" y="4" width="2" height="2" />
+                      <rect x="10" y="3" width="2" height="2" />
+                    </g>
+                  </svg>
+                </span>
+              </label>
+            </div>
+          </div>
+        </section>
+
+        <!-- 关于 -->
+        <section class="page" id="page-about">
+          <div class="page-head">
+            <h2>关于</h2>
+            <p data-tpl="常驻托盘，右键{name}就能回到这里。">常驻托盘，右键坤就能回到这里。</p>
+          </div>
+
+          <h3 class="group">信息</h3>
+          <div class="card">
+            <div class="row">
+              <div class="row-main">
+                <div class="row-title">Stardew Chicken</div>
+                <div class="row-desc">像素小鸡：随机走动、啄食、打盹。</div>
+              </div>
+            </div>
+            <div class="row">
+              <div class="row-main">
+                <div class="row-title">版本</div>
+                <div class="row-desc">好感与设置保存在本机配置里。</div>
+              </div>
+              <span class="value">1.0.0</span>
+            </div>
+            <div class="row">
+              <div class="row-main">
+                <div class="row-title">保存方式</div>
+                <div class="row-desc">设置与好感即时写入，无需确认。</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="actions">
+            <button class="btn btn-danger" id="quit">退出 Stardew Chicken</button>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <script src="main.js"></script>
+</body>
+</html>

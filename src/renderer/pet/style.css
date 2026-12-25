@@ -1,0 +1,62 @@
+html, body {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  background: transparent;
+  overflow: hidden;
+  user-select: none;
+  cursor: default;
+}
+
+/* 精灵画布：贴窗口底部，最近邻放大保持像素风 */
+#pet {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+#pet.grabbable { cursor: grab; }
+#pet.grabbing { cursor: grabbing; }
+
+/* 气泡画布：紧贴角色正上方一格（bottom 由 JS 按缩放设置，纵向无间隙） */
+#emote {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  pointer-events: none;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+
+/* 好感提示：气泡播完后在窗口顶部浮出一行 "+0.5 ★"（每天只出现一次） */
+#gain {
+  position: absolute;
+  top: 2px;
+  left: 50%;
+  padding: 1px 5px;
+  border-radius: 7px;
+  background: rgba(24, 24, 24, 0.72);
+  color: #ffd34d;
+  font-family: "Segoe UI", "Microsoft YaHei UI", "Microsoft YaHei", sans-serif;
+  font-weight: 600;
+  line-height: 1.3;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  transform: translate(-50%, 4px);
+}
+#gain img {
+  width: 15px;
+  height: 13px;
+  vertical-align: -1px;
+  image-rendering: pixelated;
+}
+#gain.is-on { animation: gain-float 1.5s ease-out forwards; }
+@keyframes gain-float {
+  0%   { opacity: 0; transform: translate(-50%, 6px) scale(0.92); }
+  18%  { opacity: 1; transform: translate(-50%, 0) scale(1); }
+  68%  { opacity: 1; transform: translate(-50%, 0) scale(1); }
+  100% { opacity: 0; transform: translate(-50%, -6px) scale(1); }
+}

@@ -1,0 +1,32 @@
+appId: com.aze.desktop-pet
+productName: Stardew Chicken
+copyright: Copyright © 2026 aze
+
+directories:
+  output: dist
+  buildResources: assets/icons
+
+files:
+  - src/**/*
+  - assets/**/*
+  - package.json
+
+win:
+  target:
+    - target: nsis
+      arch: [x64]
+    - target: portable
+      arch: [x64]
+  icon: assets/icons/app.ico
+  # 嵌入应用图标与版本信息（rcedit）；当前环境已可正常编辑 exe 资源
+  signAndEditExecutable: true
+
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  shortcutName: Stardew Chicken
+
+portable:
+  artifactName: StardewChicken-Portable-${version}.exe

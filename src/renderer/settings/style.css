@@ -1,0 +1,455 @@
+/* 设置界面：仿星露谷物语（Stardew Valley）像素风格
+   配色取自游戏 UI 素材：奶油纸面 / 木棕描边 / 麦金高光 / 墨绿文字 */
+@font-face {
+  font-family: 'FusionPixel';
+  src: url('../../../assets/fonts/fusion-pixel-12px.ttf') format('truetype');
+  font-display: block;
+}
+
+:root {
+  --wood-bg: #2b1a10;      /* 窗口外的深色木框 */
+  --paper: #f6e2b2;        /* 羊皮纸底 */
+  --paper-2: #fbeecd;      /* 卡片纸面 */
+  --paper-3: #fff4d6;      /* 高光纸面 */
+  --line-dark: #5b2b2a;    /* 最外层深描边 */
+  --line: #8a4a1e;         /* 常规描边 */
+  --line-soft: #c08a45;    /* 浅描边 */
+  --gold: #f9ba57;         /* 麦金 */
+  --gold-deep: #d98b3a;    /* 木色 */
+  --ink: #4a2413;          /* 主文字 */
+  --ink-2: #7b4f2a;        /* 次文字 */
+  --ink-3: #a1784c;        /* 说明文字 */
+  --green: #2f6b16;        /* 选中/勾选 */
+  --red: #a3271b;
+  --row-line: #e3c896;
+  --fs: 12px;              /* 像素字号：渲染端会按 DPI 校正到整数倍，见 main.js */
+}
+
+* { box-sizing: border-box; }
+
+html, body { height: 100%; }
+
+body {
+  margin: 0;
+  padding: 6px;
+  background:
+    repeating-linear-gradient(90deg, rgba(0, 0, 0, 0.16) 0 2px, rgba(255, 255, 255, 0.02) 2px 6px),
+    #2b1a10;
+  color: var(--ink);
+  font-family: 'FusionPixel', 'Microsoft YaHei UI', 'Microsoft YaHei', sans-serif;
+  font-size: var(--fs);
+  line-height: calc(var(--fs) * 1.5);
+  overflow: hidden;
+  user-select: none;
+  cursor: default;
+}
+
+/* ---------- 窗口框 ---------- */
+.window {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  background: var(--paper);
+  border: 3px solid var(--line-dark);
+  box-shadow:
+    inset 0 0 0 2px var(--gold),
+    inset 0 0 0 3px #8a4a1e,
+    0 0 0 2px rgba(0, 0, 0, 0.35);
+}
+
+/* ---------- 标题栏 ---------- */
+.titlebar {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 46px;
+  padding: 0 8px 0 12px;
+  background: linear-gradient(#e9c68b, #d6ac6b);
+  border-bottom: 3px solid var(--line-dark);
+  box-shadow: inset 0 -2px 0 #f2d9a6;
+  /* 位置固定：窗口始终居中，不允许拖动（不设 drag 区域） */
+  -webkit-app-region: no-drag;
+}
+.title {
+  margin: 0;
+  font-size: calc(var(--fs) * 2);
+  line-height: calc(var(--fs) * 2);
+  font-weight: 400;
+  letter-spacing: 1px;
+  color: #4a2413;
+  text-shadow: 0 2px 0 #ffe6b8;
+}
+.close {
+  margin-left: auto;
+  width: 26px;
+  height: 26px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 2px solid var(--line-dark);
+  background: #e2b979;
+  color: #5b2b2a;
+  cursor: pointer;
+  -webkit-app-region: no-drag;
+  box-shadow: inset 0 0 0 2px #f7dcae;
+}
+.close:hover { background: #ffd284; color: #a3271b; }
+.close:active { box-shadow: inset 0 0 0 2px #f7dcae, inset 2px 2px 0 rgba(90, 45, 20, 0.25); }
+
+/* ---------- 主体：左导航 + 右内容 ---------- */
+.shell {
+  flex: 1 1 auto;
+  display: flex;
+  min-height: 0;
+}
+
+.nav {
+  flex: 0 0 104px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px 6px 12px;
+  border-right: 2px dashed rgba(122, 63, 22, 0.45);
+  background: linear-gradient(90deg, rgba(255, 240, 205, 0.55), rgba(255, 240, 205, 0));
+}
+.nav-item {
+  position: relative;
+  width: 100%;
+  height: 40px;
+  padding: 0 6px 0 34px;
+  border: 2px solid transparent;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+/* 星露谷素材图标（14×16 源像素、外框已裁掉），按 2 倍整数放大显示 28×32。
+   绝对定位 + 偶数 CSS 尺寸：150% 缩放下每个源像素正好 3 设备像素，锐利且
+   所有边缘都落在整数设备像素上，不会把旁边的文字拖进半像素位置导致发虚。 */
+.nav-icon {
+  position: absolute;
+  left: 2px;
+  top: 4px;
+  width: 28px;
+  height: 32px;
+  background: center / 28px 32px no-repeat;
+  image-rendering: pixelated;
+}
+.nav-item[data-page="appearance"] .nav-icon { background-image: url('../../../assets/settings/nav-appearance.png'); }
+.nav-item[data-page="affinity"]    .nav-icon { background-image: url('../../../assets/settings/nav-affinity.png'); }
+.nav-item[data-page="behavior"]    .nav-icon { background-image: url('../../../assets/settings/nav-behavior.png'); }
+.nav-item[data-page="about"]       .nav-icon { background-image: url('../../../assets/settings/nav-about.png'); }
+.nav-item:hover {
+  background: rgba(255, 244, 214, 0.75);
+  border-color: rgba(138, 74, 30, 0.4);
+}
+.nav-item.is-active {
+  background: var(--paper-3);
+  border-color: var(--line-dark);
+  box-shadow: inset 0 0 0 1px var(--gold), 2px 2px 0 rgba(91, 43, 42, 0.25);
+}
+
+.content {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 4px 12px 16px 14px;
+}
+
+/* ---------- 页 ---------- */
+.page { display: none; }
+.page.is-active { display: block; }
+
+.page-head {
+  margin: 2px 0 10px;
+  padding-bottom: 6px;
+  border-bottom: 2px dashed rgba(122, 63, 22, 0.4);
+}
+/* 标题右边挂一个小控件（外观页的改名框），不额外占一行高度 */
+.page-head.is-split {
+  display: flex;
+  align-items: flex-end;
+  gap: 12px;
+}
+.head-main { flex: 1 1 auto; min-width: 0; }
+.name-field {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding-bottom: 2px;
+  font-size: var(--fs);
+  color: var(--ink-2);
+  white-space: nowrap;
+}
+.name-field input { flex: 0 0 104px; width: 104px; min-width: 0; }
+.page-head h2 {
+  margin: 0 0 2px;
+  font-size: calc(var(--fs) * 2);
+  line-height: calc(var(--fs) * 2.2);
+  font-weight: 400;
+  letter-spacing: 1px;
+  color: var(--ink);
+  text-shadow: 0 1px 0 #fff5d8;
+}
+.page-head p {
+  margin: 0;
+  font-size: var(--fs);
+  color: var(--ink-3);
+}
+
+.group {
+  margin: 12px 0 6px 2px;
+  font-size: var(--fs);
+  font-weight: 400;
+  letter-spacing: 1px;
+  color: var(--ink-2);
+}
+.group::before {
+  content: "";
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-right: 6px;
+  vertical-align: 1px;
+  background: var(--gold-deep);
+  box-shadow: 0 0 0 1px var(--line);
+}
+
+/* ---------- 卡片与行 ---------- */
+.card {
+  background: var(--paper-2);
+  border: 2px solid var(--line);
+  box-shadow: inset 0 0 0 2px #fff3d2, 2px 2px 0 rgba(91, 43, 42, 0.16);
+}
+.row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 50px;
+  padding: 8px 12px;
+}
+.row + .row { border-top: 1px solid var(--row-line); }
+.row-main { flex: 1 1 0; min-width: 0; }
+.row-title { font-size: var(--fs); color: var(--ink); }
+.row-desc {
+  margin-top: 1px;
+  font-size: var(--fs);
+  color: var(--ink-3);
+  line-height: calc(var(--fs) * 1.35);
+}
+.value {
+  flex: 0 0 auto;
+  font-size: var(--fs);
+  color: var(--ink-2);
+}
+
+/* 说明文字独占一行时用：不被右侧控件挤压，长文案（含名字）也放得下 */
+.row-note {
+  padding: 0 12px 10px;
+  font-size: var(--fs);
+  color: var(--ink-3);
+  line-height: calc(var(--fs) * 1.35);
+}
+.row.is-tight { min-height: 40px; padding-bottom: 4px; }
+
+/* ---------- 皮肤网格 ---------- */
+.skin-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
+  gap: 6px;
+  padding: 8px;
+}
+.skin-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 4px 4px;
+  background: var(--paper);
+  border: 2px solid var(--line-soft);
+  cursor: pointer;
+}
+.skin-item:hover { background: var(--paper-3); border-color: var(--gold-deep); }
+.skin-item img {
+  width: 52px;
+  height: 52px;
+  image-rendering: pixelated;
+  /* 预览图本身是透明 PNG，不加底色，避免出现方块轮廓 */
+  background: transparent;
+}
+.skin-item span { font-size: var(--fs); color: var(--ink-3); text-align: center; }
+.skin-item.is-active {
+  border-color: var(--line-dark);
+  background: var(--paper-3);
+  box-shadow: inset 0 0 0 2px var(--gold);
+}
+.skin-item.is-active span { color: var(--green); }
+
+/* ---------- 好感：像素爱心 ---------- */
+.affinity {
+  padding: 12px 14px 10px;
+}
+.hearts {
+  display: flex;
+  gap: 6px;
+  padding: 2px 0 8px;
+}
+/* 三态整图切换：1 整颗 / 0.5 半颗 / 0 空心。
+   半心是独立的 21x18 像素图（左实右空），切口落在整数像素列上，
+   不用裁切宽度，避免 50% 落在半个像素上产生接缝或发虚。 */
+.heart {
+  width: 42px;
+  height: 36px;
+  flex: 0 0 42px;
+  background: url('../../../assets/settings/heart-empty.png') 0 0 / 42px 36px no-repeat;
+  image-rendering: pixelated;
+}
+.heart.is-half { background-image: url('../../../assets/settings/heart-half.png'); }
+.heart.is-full { background-image: url('../../../assets/settings/heart-full.png'); }
+.affinity-meta {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  border-top: 1px solid var(--row-line);
+  padding-top: 6px;
+}
+.affinity-value {
+  flex: 0 0 auto;
+  white-space: nowrap;
+  font-size: calc(var(--fs) * 1.5);
+  line-height: calc(var(--fs) * 1.75);
+  color: var(--ink);
+  text-shadow: 0 1px 0 #fff5d8;
+}
+.affinity-desc { min-width: 0; font-size: var(--fs); color: var(--ink-2); }
+
+/* ---------- 文本框（改名） ---------- */
+input[type="text"] {
+  flex: 0 1 132px;
+  min-width: 96px;
+  height: 30px;
+  padding: 0 8px;
+  border: 2px solid var(--line);
+  background: var(--paper-3);
+  color: var(--ink);
+  font: inherit;
+  box-shadow: inset 0 0 0 1px #fff6dc, inset 2px 2px 0 rgba(91, 43, 42, 0.08);
+  outline: none;
+  text-align: center;
+  user-select: text;
+  cursor: text;
+  -webkit-app-region: no-drag;
+}
+input[type="text"]:focus-visible { outline: 2px solid var(--gold); outline-offset: 1px; }
+input[type="text"]::placeholder { color: var(--ink-3); }
+
+/* ---------- 勾选框 ---------- */
+.check {
+  position: relative;
+  flex: 0 0 20px;
+  width: 20px;
+  height: 20px;
+  cursor: pointer;
+}
+.check input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.check .box {
+  position: absolute;
+  inset: 0;
+  background: var(--paper-3);
+  border: 2px solid var(--line);
+  box-shadow: inset 0 0 0 1px #fff6dc;
+  pointer-events: none;
+}
+.check .box svg {
+  position: absolute;
+  left: 2px;
+  top: 2px;
+  width: 12px;
+  height: 12px;
+  color: var(--green);
+  opacity: 0;
+}
+.check input:checked + .box { background: #ffe9b0; }
+.check input:checked + .box svg { opacity: 1; }
+.check input:focus-visible + .box { box-shadow: inset 0 0 0 1px #fff6dc, 0 0 0 2px var(--gold); }
+
+/* ---------- 滑杆 ---------- */
+input[type="range"] {
+  -webkit-appearance: none;
+  appearance: none;
+  flex: 0 1 104px;
+  min-width: 80px;
+  height: 26px;
+  margin: 0;
+  background: transparent;
+  cursor: pointer;
+}
+input[type="range"]::-webkit-slider-runnable-track {
+  height: 14px;
+  border: 2px solid var(--line);
+  background:
+    repeating-linear-gradient(90deg, rgba(122, 63, 22, 0.28) 0 2px, rgba(122, 63, 22, 0) 2px 16px),
+    linear-gradient(
+      to right,
+      #d98b3a 0%,
+      #e8a95a var(--fill, 40%),
+      #cdae78 var(--fill, 40%),
+      #cdae78 100%
+    );
+  box-shadow: inset 0 2px 0 rgba(91, 43, 42, 0.25), inset 0 -2px 0 rgba(255, 240, 205, 0.55);
+}
+input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 16px;
+  height: 24px;
+  margin-top: -7px;
+  border: 2px solid var(--line-dark);
+  background: var(--gold-deep);
+  box-shadow: inset 2px 2px 0 #ffd284, inset -2px -2px 0 #a8631f;
+}
+input[type="range"]:focus-visible::-webkit-slider-thumb { outline: 2px solid var(--gold); outline-offset: 1px; }
+
+/* ---------- 按钮 ---------- */
+.actions { margin-top: 14px; display: flex; gap: 8px; }
+.btn {
+  min-width: 110px;
+  height: 32px;
+  padding: 0 16px;
+  border: 2px solid var(--line-dark);
+  background: #ffd284;
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+  box-shadow: inset 0 0 0 2px #ffeec2, 2px 2px 0 rgba(91, 43, 42, 0.3);
+}
+.btn:hover { background: #ffe4ad; }
+.btn:active {
+  transform: translate(1px, 1px);
+  box-shadow: inset 0 0 0 2px #ffeec2;
+}
+.btn:focus-visible { outline: 2px solid var(--gold); outline-offset: 1px; }
+.btn-danger { color: var(--red); }
+
+/* ---------- 滚动条（木质） ---------- */
+::-webkit-scrollbar { width: 12px; }
+::-webkit-scrollbar-track { background: rgba(122, 63, 22, 0.12); }
+::-webkit-scrollbar-thumb {
+  background: var(--gold-deep);
+  border: 2px solid var(--paper);
+  box-shadow: inset 0 0 0 1px var(--line-dark);
+}
+::-webkit-scrollbar-thumb:hover { background: var(--gold); }

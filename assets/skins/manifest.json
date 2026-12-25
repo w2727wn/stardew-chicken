@@ -1,0 +1,28 @@
+{
+  "skins": [
+    {
+      "id": "chicken_brown",
+      "name": "棕色小鸡",
+      "nameTemplate": "棕棕{name}",
+      "dir": "chicken_brown"
+    },
+    {
+      "id": "chicken_white",
+      "name": "白色小鸡",
+      "nameTemplate": "白白{name}",
+      "dir": "chicken_white"
+    },
+    {
+      "id": "chicken_baby_brown",
+      "name": "棕色小鸡·宝宝",
+      "nameTemplate": "棕{name}宝",
+      "dir": "chicken_baby_brown"
+    },
+    {
+      "id": "chicken_baby_white",
+      "name": "白色小鸡·宝宝",
+      "nameTemplate": "白{name}宝",
+      "dir": "chicken_baby_white"
+    }
+  ]
+}
