@@ -443,6 +443,16 @@ input[type="range"]:focus-visible::-webkit-slider-thumb { outline: 2px solid var
 }
 .btn:focus-visible { outline: 2px solid var(--gold); outline-offset: 1px; }
 .btn-danger { color: var(--red); }
+.btn-small {
+  min-width: 84px;
+  height: 28px;
+  padding: 0 10px;
+}
+.btn:disabled {
+  opacity: 0.55;
+  cursor: default;
+  transform: none;
+}
 
 /* ---------- 滚动条（木质） ---------- */
 ::-webkit-scrollbar { width: 12px; }

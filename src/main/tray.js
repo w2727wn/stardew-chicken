@@ -49,6 +49,7 @@ function buildMenu(appRoot, handlers, skinId) {
   return Menu.buildFromTemplate([
     { label: '设置', click: () => handlers.openSettings() },
     { label: '显示 / 隐藏', click: () => handlers.togglePet() },
+    { label: '检查更新', click: () => { if (handlers.checkUpdate) handlers.checkUpdate(); } },
     { label: '重启 Stardew Chicken', click: () => handlers.restart() },
     { type: 'separator' },
     { label: '退出', click: () => handlers.quit() }

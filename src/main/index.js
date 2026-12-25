@@ -8,6 +8,7 @@ const { createScheduler } = require('./events');
 const affinity = require('./affinity');
 const win = require('./windows');
 const tray = require('./tray');
+const updater = require('./updater');
 
 const ACTIONS = ['idle', 'idle1', 'idle2', 'walkL', 'walkR', 'peck', 'dozeA', 'dozeB', 'dozeD'];
 
@@ -34,6 +35,8 @@ if (!gotLock) {
 
   app.whenReady().then(() => {
     appRoot = path.join(__dirname, '..', '..');
+    // 更新完成的系统通知需要 AppUserModelID（与安装器写入的 appId 一致）
+    app.setAppUserModelId('com.aze.desktop-pet');
     const assetsDir = path.join(appRoot, 'assets');
 
     // 改名（DesktopPet → Stardew Chicken）会换掉 userData 目录，
@@ -65,10 +68,18 @@ if (!gotLock) {
     tray.createTray(appRoot, {
       openSettings: () => win.createOrShowSettings(appRoot),
       togglePet: togglePet,
+      checkUpdate: () => updater.checkManual(),
       restart: restartPet,
       quit: () => app.quit()
     });
     tray.updateTrayAffinity(aff.value, aff.max);
+
+    // 在线更新：启动后自动检查；状态变化同步到设置窗口
+    updater.subscribe((s) => {
+      const sw = win.getSettingsWin();
+      if (sw && !sw.isDestroyed()) sw.webContents.send('update:state', s);
+    });
+    updater.init();
 
     setupIpc(assetsDir);
     startTimers();
@@ -670,7 +681,9 @@ function setupIpc(assetsDir) {
         autoLaunch: c.autoLaunch
       },
       skins: listSkins(),
-      affinity: affinity.read(store)
+      affinity: affinity.read(store),
+      version: app.getVersion(),
+      update: updater.getState()
     };
   });
 
@@ -741,6 +754,11 @@ function setupIpc(assetsDir) {
   });
 
   ipcMain.on('app:quit', () => app.quit());
+
+  // ---- 在线更新 ----
+  ipcMain.handle('update:get', () => updater.getState());
+  ipcMain.handle('update:check', () => { updater.check(); return updater.getState(); });
+  ipcMain.handle('update:install', () => updater.quitAndInstall());
 }
 
 // 改名会换掉 userData 目录：新目录里还没有配置时，把老目录的配置搬过来
@@ -803,5 +821,7 @@ function startTimers() {
   // 退出前保存
   app.on('before-quit', () => {
     try { store.save(); } catch { /* 忽略 */ }
+    // 更新安装前要释放托盘，避免安装器覆盖 exe 时文件被占用
+    tray.destroyTray();
   });
 }

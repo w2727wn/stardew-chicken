@@ -20,6 +20,49 @@ npm run dist       # 产出 dist/ 下的 NSIS 安装包 + 便携版 exe
 > `export ELECTRON_MIRROR=https://npmmirror.com/mirrors/electron/`
 > `export ELECTRON_BUILDER_BINARIES_MIRROR=https://npmmirror.com/mirrors/electron-builder-binaries/`
 
+## 在线更新
+
+应用内置 [electron-updater](https://www.electron.build/auto-update)，更新源是 GitHub Releases：`w2727wn/stardew-chicken`（地址在构建时由 `electron-builder.yml` 的 `publish` 写入 `resources/app-update.yml`）。
+
+- 启动 5 秒后自动检查，之后每 4 小时一次；只下载、不自动重启。
+- 手动入口：托盘右键「检查更新」；设置 → 关于 → 「检查更新」/「立即重启更新」。
+- 仅 NSIS 安装版（`StardewChicken-Setup-x.y.z.exe`）支持自动更新，便携版不支持。
+- 更新只覆盖安装目录；配置在 `%APPDATA%\Stardew Chicken\pet-config.json`，好感、名字、皮肤、缩放、位置、开机自启都会保留。
+- 目前没有 Authenticode 证书，`win.verifyUpdateCodeSignature` 显式设为 `false`，安装包完整性由 `latest.yml` 的 sha512 校验保证。
+
+### 发版流程
+
+1. 改 `package.json` 的 `version`（如 `1.0.2`）
+2. `npm run dist`
+3. 把 `dist/` 下这三个文件发到 GitHub Release：
+
+```bash
+GH_TOKEN=<token> node scripts/publish-release.js \
+  dist/latest.yml \
+  dist/StardewChicken-Setup-1.0.2.exe \
+  dist/StardewChicken-Setup-1.0.2.exe.blockmap
+```
+
+> 也可以 `GH_TOKEN=<token> npm run dist -- --publish always`，由 electron-builder 直接建 Release 并上传。
+
+### 旧版升级工具（tools/upgrader）
+
+1.0.0 没有内置更新能力，给旧用户的是 `StardewChicken-Upgrader.exe`（Win32 原生程序，单文件、无额外依赖）：
+
+- 自动检测已安装版本（HKCU / HKLM 卸载项 + `InstallLocation` / `UninstallString`）
+- 读取 `latest.yml` 对比版本 → 下载 → 校验 SHA512 → 结束旧进程 → 静默执行 `--updated /S --force-run` 原位覆盖
+- 不触碰 `%APPDATA%\Stardew Chicken\pet-config.json`
+- 参数：`--auto`（发现新版直接开始，用于批量 / 静默升级）、`--local <安装包路径>`（离线升级，仍会校验 SHA512）
+
+重新编译（需要 MinGW-w64 的 `gcc` / `windres`）：直接运行 `tools/upgrader/build.bat`，或：
+
+```bash
+cd tools/upgrader
+windres upgrader.rc -o upgrader_res.o
+gcc -O2 -municode -mwindows -o StardewChicken-Upgrader.exe upgrader.c upgrader_res.o \
+  -lwinhttp -lbcrypt -lshlwapi -lversion -lcomctl32 -lshell32 -static
+```
+
 ## 使用
 
 - 小鸡默认在屏幕右下角，透明区不挡鼠标，只有精灵本体可交互。

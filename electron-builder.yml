@@ -20,6 +20,15 @@ win:
   icon: assets/icons/app.ico
   # 嵌入应用图标与版本信息（rcedit）；当前环境已可正常编辑 exe 资源
   signAndEditExecutable: true
+  # 尚无 Authenticode 证书，关闭更新包发布者校验（靠 latest.yml 的 sha512 校验完整性）
+  verifyUpdateCodeSignature: false
+
+# 在线更新源：GitHub Releases（公开仓库，客户端匿名可读）
+publish:
+  provider: github
+  owner: w2727wn
+  repo: stardew-chicken
+  releaseType: release
 
 nsis:
   oneClick: false
@@ -27,6 +36,9 @@ nsis:
   allowToChangeInstallationDirectory: true
   createDesktopShortcut: true
   shortcutName: Stardew Chicken
+  # 差分更新：利用 .blockmap 只下改动块
+  differentialPackage: true
+  artifactName: StardewChicken-Setup-${version}.${ext}
 
 portable:
   artifactName: StardewChicken-Portable-${version}.exe

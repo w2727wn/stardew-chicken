@@ -5,3 +5,5 @@ dist3/
 dist4/
 *.log
 *.bak
+tools/upgrader/*.exe
+tools/upgrader/*.o

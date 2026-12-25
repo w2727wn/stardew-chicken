@@ -49,6 +49,35 @@ function renderAffinity(a) {
   $('affinity-desc').textContent = lastAffinityDesc;
 }
 
+// ---------- 在线更新 ----------
+let updateState = null;
+
+function renderUpdate(s) {
+  if (!s) return;
+  const prevStatus = updateState && updateState.status;
+  updateState = s;
+  const btn = $('check-update');
+  $('update-desc').textContent = s.detail || '启动时自动检查，也可以手动检查。';
+  if (s.status === 'downloaded') {
+    btn.textContent = '立即重启更新';
+    btn.disabled = false;
+  } else if (s.status === 'checking') {
+    btn.textContent = '检查中…';
+    btn.disabled = true;
+  } else if (s.status === 'downloading' || s.status === 'available') {
+    btn.textContent = '下载中…';
+    btn.disabled = true;
+  } else if (s.status === 'dev') {
+    btn.textContent = '检查更新';
+    btn.disabled = true;
+  } else {
+    btn.textContent = '检查更新';
+    btn.disabled = false;
+  }
+  // 状态切换时文案可能换行，重新贴合高度（下载进度的百分比变化不重算）
+  if (prevStatus !== s.status) fitSoon();
+}
+
 function renderScale(v) {
   $('scale').value = v;
   $('scale-label').textContent = v + 'x';
@@ -202,6 +231,8 @@ async function init() {
   setupNameInput();
   renderScale(c.scale);
   renderAffinity(data.affinity);
+  $('app-version').textContent = data.version || '';
+  renderUpdate(data.update || { status: 'idle', detail: '启动时自动检查，也可以手动检查。' });
   $('locked').checked = c.locked;
   $('taskbarSnap').checked = c.taskbarSnap;
   $('autoLaunch').checked = c.autoLaunch;
@@ -226,6 +257,13 @@ async function init() {
   });
 
   $('quit').addEventListener('click', () => window.settingsAPI.quitApp());
+
+  // 在线更新：状态由主进程推送；按钮在「已下载」时变成重启安装
+  window.settingsAPI.onUpdateState(renderUpdate);
+  $('check-update').addEventListener('click', () => {
+    if (updateState && updateState.status === 'downloaded') window.settingsAPI.updateInstall();
+    else window.settingsAPI.updateCheck();
+  });
 
   // 自绘标题栏：关闭按钮（窗口是无边框的）
   $('close').addEventListener('click', () => window.close());
