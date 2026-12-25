@@ -1,17 +1,59 @@
 // 窗口管理：桌宠透明置顶窗口 + 设置窗口
-const { BrowserWindow, screen } = require('electron');
+const { BrowserWindow, screen, app } = require('electron');
 const path = require('path');
+const fs = require('fs');
+const { spawn } = require('child_process');
 
 // 气泡区：正上方 1 个精灵格（与角色同为 16x16 格，缩放同步），纵向不留额外空间
 function bubbleHeight(scale) {
-  return 16 * scale;
+  return Math.round(16 * scale);
 }
 
 let petWin = null;
 let settingsWin = null;
+let lastAppRoot = null;
 
+// 非置顶模式下的「显示桌面」守护进程（tools/desktop-guard/ShowDesktopGuard.exe）。
+// Windows 的显示桌面会把桌面抬到普通窗口之上，且 Electron 收不到任何事件；
+// 守护进程检测到桌面盖住桌宠时临时把它提为 TOPMOST，离开显示桌面后恢复为非置顶并插回前台窗口之后。
+let desktopGuard = null;
+let guardWarned = false;
+
+function stopDesktopGuard() {
+  if (desktopGuard) {
+    const g = desktopGuard;
+    desktopGuard = null;
+    try { g.kill(); } catch { /* 忽略 */ }
+  }
+}
+
+function ensureDesktopGuard(pw, onTop) {
+  stopDesktopGuard();
+  if (!pw || pw.isDestroyed() || onTop || process.platform !== 'win32' || !lastAppRoot) return;
+  const exe = app.isPackaged
+    ? path.join(process.resourcesPath, 'ShowDesktopGuard.exe')
+    : path.join(lastAppRoot, 'tools', 'desktop-guard', 'ShowDesktopGuard.exe');
+  if (!fs.existsSync(exe)) {
+    if (!guardWarned) { guardWarned = true; console.log('[guard] 缺少 ShowDesktopGuard.exe，跳过显示桌面守护:', exe); }
+    return;
+  }
+  try {
+    const buf = pw.getNativeWindowHandle();
+    const raw = buf.length >= 8 ? buf.readBigUInt64LE(0) : BigInt(buf.readUInt32LE(0));
+    const child = spawn(exe, ['0x' + raw.toString(16)], { windowsHide: true, stdio: 'ignore' });
+    desktopGuard = child;
+    child.on('error', () => { if (desktopGuard === child) desktopGuard = null; });
+    child.on('exit', () => { if (desktopGuard === child) desktopGuard = null; });
+    child.unref();
+  } catch (e) {
+    console.log('[guard] 启动失败:', e.message);
+  }
+}
+
+// 支持小数倍缩放：窗口宽高取整到像素，气泡格与角色格保持等宽
 function petSize(scale) {
-  return { w: 16 * scale, h: 32 * scale };
+  const w = Math.max(1, Math.round(16 * scale));
+  return { w, h: w * 2 };
 }
 
 function defaultPosition(scale) {
@@ -35,10 +77,13 @@ function clampToScreen(win, scale) {
 }
 
 function createPetWindow(store, appRoot) {
+  lastAppRoot = appRoot;
   const cfg = store.get();
   const { w, h } = petSize(cfg.scale);
   const pos = cfg.position || defaultPosition(cfg.scale);
 
+  // 置顶开关：默认置顶（screen-saver 层，压过普通窗口与任务栏）
+  const onTop = cfg.alwaysOnTop !== false;
   petWin = new BrowserWindow({
     width: w,
     height: h,
@@ -50,9 +95,10 @@ function createPetWindow(store, appRoot) {
     movable: true,
     hasShadow: false,
     skipTaskbar: true,
+    minimizable: true, // 保持最小化能力：Win+D /「显示桌面」会触发 minimize 事件，便于立即恢复
     // 不抢焦点：点击桌宠不应把前台应用（编辑器/浏览器）的焦点抢走
     focusable: false,
-    alwaysOnTop: true,
+    alwaysOnTop: onTop,
     icon: path.join(appRoot, 'assets', 'icons', 'app.ico'),
     webPreferences: {
       preload: path.join(appRoot, 'src', 'preload', 'pet.js'),
@@ -60,7 +106,7 @@ function createPetWindow(store, appRoot) {
       nodeIntegration: false
     }
   });
-  petWin.setAlwaysOnTop(true, 'screen-saver');
+  if (onTop) petWin.setAlwaysOnTop(true, 'screen-saver');
   petWin.setIgnoreMouseEvents(true, { forward: true }); // 默认穿透，命中精灵后解除
   petWin.setMenu(null);
   petWin.loadFile(path.join(appRoot, 'src', 'renderer', 'pet', 'index.html'));
@@ -79,7 +125,23 @@ function createPetWindow(store, appRoot) {
     console.log('[pet-render-gone]', JSON.stringify(details));
   });
 
-  petWin.on('closed', () => { petWin = null; });
+  petWin.on('closed', () => { stopDesktopGuard(); petWin = null; });
+
+  // 显示桌面（Win+D / 任务栏右下角按钮 / Win+M）会把桌宠一起最小化：
+  // 捕获 minimize 后短延迟恢复，重试几次避免系统动画结束后又被隐藏
+  petWin.on('minimize', (event) => {
+    if (event && event.preventDefault) event.preventDefault();
+    let tries = 0;
+    const restore = () => {
+      if (!petWin || petWin.isDestroyed()) return;
+      if (!petWin.isMinimized() && petWin.isVisible()) return;
+      try { petWin.restore(); } catch { /* 忽略 */ }
+      try { petWin.showInactive(); } catch { /* 忽略 */ }
+      if (++tries < 4) setTimeout(restore, 150);
+    };
+    setTimeout(restore, 60);
+  });
+  ensureDesktopGuard(petWin, onTop);
   return petWin;
 }
 
@@ -99,12 +161,26 @@ function applyScale(scale, snapped = false) {
   if (!petWin) return;
   const { w, h } = petSize(scale);
   const b = petWin.getBounds();
-  let y = b.y;
-  if (snapped) {
-    y = taskbarSnapPos(scale).y; // 吸附时高度随缩放重算
-  }
-  petWin.setBounds({ x: b.x, y: Math.round(y), width: w, height: h });
+  // 以角色脚底中心为锚点：连续拖动滑杆时站位不跳，只向四周伸缩
+  const x = Math.round(b.x + (b.width - w) / 2);
+  const y = snapped ? taskbarSnapPos(scale).y : Math.round(b.y + (b.height - h));
+  petWin.setBounds({ x, y, width: w, height: h });
   clampToScreen(petWin, scale);
+  if (snapped) {
+    // 吸附时水平方向也要夹在任务栏范围里
+    const nb = petWin.getBounds();
+    const snap = taskbarSnapPos(scale);
+    const sx = Math.min(Math.max(nb.x, snap.xMin), snap.xMax);
+    petWin.setBounds({ x: sx, y: snap.y, width: w, height: h });
+  }
+}
+
+// 置顶开关：true 压在所有窗口之上；false 退到普通层，可被其他窗口遮挡
+function applyAlwaysOnTop(onTop) {
+  if (!petWin || petWin.isDestroyed()) return;
+  if (onTop) petWin.setAlwaysOnTop(true, 'screen-saver');
+  else petWin.setAlwaysOnTop(false);
+  ensureDesktopGuard(petWin, onTop);
 }
 
 function createOrShowSettings(appRoot) {
@@ -156,6 +232,8 @@ module.exports = {
   taskbarSnapPos,
   createPetWindow,
   applyScale,
+  applyAlwaysOnTop,
+  stopDesktopGuard,
   createOrShowSettings,
   getPetWin,
   getSettingsWin

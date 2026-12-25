@@ -88,20 +88,31 @@ function resumeIdle() {
 
 // ---------- 初始化 / 配置更新 ----------
 async function applyConfig(c) {
+  const prev = cfg;
   cfg = c;
-  canvas.width = 16 * c.scale;
-  canvas.height = 16 * c.scale;
-  canvas.style.width = 16 * c.scale + 'px';
-  canvas.style.height = 16 * c.scale + 'px';
-  await sprite.loadSkin(c.skinDir, c.scale);
+  const px = Math.max(1, Math.round(16 * c.scale));
+  canvas.width = px;
+  canvas.height = px;
+  canvas.style.width = px + 'px';
+  canvas.style.height = px + 'px';
+
+  // 只有换皮肤（或首次加载）才读图片并重置待机状态机；
+  // 拖动缩放滑杆只改画布尺寸/重绘，不重载皮肤、不打断当前动作
+  const skinChanged = !sprite.ready || c.skinDir !== prev.skinDir;
+  if (skinChanged) {
+    await sprite.loadSkin(c.skinDir, c.scale);
+    cancelIdleTimer();
+    currentIdlePose = null;
+    enterIdle();
+  } else {
+    sprite.setScale(c.scale);
+  }
+
   // 气泡画布尺寸/位置随缩放同步（紧贴角色头顶，纵向无间隙）
   emote.resize(c.scale);
   emote.setHeadOffset(sprite.contentTop());
-  await emote.load(c.emoteSrc, c.scale);
-  // 皮肤加载完 → 重置并启动待机状态机
-  cancelIdleTimer();
-  currentIdlePose = null;
-  enterIdle();
+  if (!emote.ready) await emote.load(c.emoteSrc, c.scale);
+
   updateCursor();
 }
 
@@ -220,31 +231,14 @@ document.addEventListener('mouseup', () => {
 });
 
 // ---------- 单击 / 双击（延迟区分）----------
-// 只更新状态数值 + 头顶弹气泡（气泡不改角色动画，用户要求）
-// 好感：每天第一次点击 +0.5，气泡播完后再浮出 "+0.5 ★"，避免和气泡叠在一起
-const gainEl = document.getElementById('gain');
-let gainTimer = null;
-
-function showGain(a) {
-  if (!a || !a.gained) return;
-  if (!gainEl || cfg.scale < 2) return;
-  const px = Math.min(14, Math.max(8, Math.round(cfg.scale * 2.6)));
-  gainEl.innerHTML = '+' + a.gained + ' <img src="../../../assets/settings/heart-full.png" alt="" />';
-  gainEl.style.fontSize = px + 'px';
-  gainEl.classList.remove('is-on');
-  void gainEl.offsetWidth; // 重排一次，确保连点也能重播动画
-  gainEl.classList.add('is-on');
-  clearTimeout(gainTimer);
-  gainTimer = setTimeout(() => gainEl.classList.remove('is-on'), 1500);
-}
-
+// 只弹头顶气泡 + 结算好感数值（气泡不改角色动画，用户要求）；
+// 桌宠身上不显示任何 "+0.5" 浮层，好感变化只在设置页/托盘里看
 canvas.addEventListener('click', (e) => {
   if (dragging || !hitAt(e)) return;
   emote.trigger(sprite.action); // 立即出气泡，不等双击判定
   clearTimeout(clickTimer);
-  clickTimer = setTimeout(async () => {
-    const res = await window.petAPI.interact('onClick');
-    setTimeout(() => showGain(res && res.affinity), emote.active ? 1650 : 120);
+  clickTimer = setTimeout(() => {
+    window.petAPI.interact('onClick');
   }, 260);
 });
 
@@ -252,9 +246,7 @@ canvas.addEventListener('dblclick', (e) => {
   if (dragging || !hitAt(e)) return;
   emote.trigger(sprite.action);
   clearTimeout(clickTimer);
-  window.petAPI.interact('onDoubleClick').then((res) => {
-    setTimeout(() => showGain(res && res.affinity), emote.active ? 1650 : 120);
-  });
+  window.petAPI.interact('onDoubleClick');
 });
 
 // ---------- 右键 → 设置 ----------

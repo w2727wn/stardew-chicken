@@ -55,8 +55,8 @@
               <div class="row-main">
                 <div class="row-title">缩放倍数</div>
               </div>
-              <input type="range" id="scale" min="1" max="8" step="1" />
-              <output class="value" id="scale-label">4x</output>
+              <input type="range" id="scale" min="1" max="8" step="0.1" />
+              <output class="value" id="scale-label">4.0x</output>
             </div>
             <div class="row-note" data-tpl="能把{name}变大变小的神奇魔法">能把坤变大变小的神奇魔法</div>
           </div>
@@ -139,6 +139,30 @@
               </div>
               <label class="check">
                 <input type="checkbox" id="taskbarSnap" />
+                <span class="box">
+                  <svg viewBox="0 0 12 12" shape-rendering="crispEdges" aria-hidden="true">
+                    <g fill="currentColor">
+                      <rect x="2" y="5" width="2" height="2" /><rect x="3" y="6" width="2" height="2" />
+                      <rect x="4" y="7" width="2" height="2" /><rect x="5" y="8" width="2" height="2" />
+                      <rect x="6" y="7" width="2" height="2" /><rect x="7" y="6" width="2" height="2" />
+                      <rect x="8" y="5" width="2" height="2" /><rect x="9" y="4" width="2" height="2" />
+                      <rect x="10" y="3" width="2" height="2" />
+                    </g>
+                  </svg>
+                </span>
+              </label>
+            </div>
+          </div>
+
+          <h3 class="group">窗口</h3>
+          <div class="card">
+            <div class="row">
+              <div class="row-main">
+                <div class="row-title">取消置顶</div>
+                <div class="row-desc">只在桌面上层，能被其他任意窗口遮挡。</div>
+              </div>
+              <label class="check">
+                <input type="checkbox" id="notOnTop" />
                 <span class="box">
                   <svg viewBox="0 0 12 12" shape-rendering="crispEdges" aria-hidden="true">
                     <g fill="currentColor">

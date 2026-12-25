@@ -10,6 +10,7 @@ function createStore(dataDir) {
     scale: 4,
     locked: false,
     taskbarSnap: false, // 任务栏吸附：只在任务栏上沿水平移动
+    alwaysOnTop: true,  // 窗口置顶：false 时只在桌面上层，可被其他窗口遮挡
     position: null, // {x,y}，null 表示用默认位置（主屏右下角）
     autoLaunch: false,
     affinity: 0,         // 好感度 0~5，每 0.5 一档

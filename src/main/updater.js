@@ -2,6 +2,8 @@
 // 更新源在构建时写入 resources/app-update.yml（由 electron-builder 的 publish 配置生成）
 const { app, Notification } = require('electron');
 const { autoUpdater } = require('electron-updater');
+const fs = require('fs');
+const path = require('path');
 
 const AUTO_CHECK_DELAY = 5000;              // 启动后 5 秒自动检查
 const AUTO_CHECK_INTERVAL = 4 * 3600 * 1000; // 之后每 4 小时检查一次
@@ -43,9 +45,28 @@ function fail(e) {
   set({ status: 'error', detail: String((e && e.message) || e || '检查更新失败。').slice(0, 120) });
 }
 
+// 便携版 / 缺少更新配置的构建不支持 electron-updater：
+// 便携版每次运行都解压到 %TEMP% 随机目录，没有 resources/app-update.yml，也无法用 NSIS 覆盖安装
+function unsupportedReason() {
+  if (process.env.PORTABLE_EXECUTABLE_DIR) {
+    return '便携版不支持在线更新，请到 GitHub Releases 手动下载新版本。';
+  }
+  const config = path.join(process.resourcesPath || '', 'app-update.yml');
+  if (!config || !fs.existsSync(config)) {
+    return '当前版本未内置更新配置，无法在线更新。';
+  }
+  return '';
+}
+let unsupported = '';
+
 function init() {
   if (!app.isPackaged) {
     set({ status: 'dev', detail: '开发模式不检查更新。' });
+    return;
+  }
+  unsupported = unsupportedReason();
+  if (unsupported) {
+    set({ status: 'unsupported', detail: unsupported });
     return;
   }
 
@@ -88,6 +109,7 @@ function init() {
 // 检查更新（autoDownload 打开，发现新版本后自动下载）
 function check() {
   if (!app.isPackaged) return getState();
+  if (state.status === 'unsupported' || state.status === 'dev') return getState();
   if (['checking', 'downloading'].includes(state.status)) return getState();
   autoUpdater.checkForUpdates().catch(fail);
   return getState();
@@ -96,6 +118,10 @@ function check() {
 // 托盘「检查更新」：手动触发并用系统通知反馈结果（设置窗没开也能看到）
 function checkManual() {
   if (!app.isPackaged) return;
+  if (unsupported || state.status === 'unsupported') {
+    toast(unsupported || state.detail || '当前版本不支持在线更新。');
+    return;
+  }
   if (['checking', 'downloading'].includes(state.status)) return;
   if (state.status === 'downloaded') {
     toast(`新版本 ${state.latest} 已准备好，打开「设置 → 关于」重启更新。`);

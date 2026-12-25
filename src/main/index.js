@@ -16,10 +16,16 @@ const ACTIONS = ['idle', 'idle1', 'idle2', 'walkL', 'walkR', 'peck', 'dozeA', 'd
 const PET_NAME_DEFAULT = '坤';
 const PET_NAME_MAX = 8;
 
+// 垂直走动：只在「未锁定 + 未吸附任务栏」且正在水平走路时，有小概率附带小范围上下漂移
+const WALK_VERTICAL_CHANCE = 0.45; // 每次走路附带上下移动的概率
+const WALK_VERTICAL_RATIO = 0.36;  // 垂直速度相对水平速度的比例（比水平慢，像散步时轻微起伏）
+const WALK_VERTICAL_MAX = 64;      // 单次走路的垂直位移上限（px），保证只是"小范围"移动
+
 // 运行时状态（不落盘）
 let dragging = false;
 let dragOffset = { x: 0, y: 0 };
 let walkTimer = null;
+let scaleSaveTimer = null; // 拖动缩放滑杆会高频触发，配置落盘做防抖
 let scheduler = null;
 let store = null;
 let appRoot = null;
@@ -486,8 +492,10 @@ function stopWalk() {
 }
 
 function restartPet() {
+  stopWalk(); // 旧窗口马上销毁：先停掉走路循环，避免定时器继续对已销毁窗口 setBounds
+  dragging = false;
   const pw = win.getPetWin();
-  if (pw) { pw.destroy(); }
+  if (pw && !pw.isDestroyed()) { pw.destroy(); }
   win.createPetWindow(store, appRoot);
 }
 
@@ -644,10 +652,49 @@ function setupIpc(assetsDir) {
     }
     let x = b0.x; // 浮点累加器（真值）
     const width = b0.width, height = b0.height;
+
+    // 垂直方向：仅「未吸附任务栏」时考虑（位置固定已在上面拦截）。
+    // 条件：只在水平走路的这次位移里，按一定概率附带一个小范围上下漂移。
+    const wa = screen.getPrimaryDisplay().workArea;
+    const yMin = wa.y;
+    const yMax = wa.y + wa.height - height;
+    let y = Math.min(Math.max(b0.y, yMin), yMax); // 垂直浮点累加器
+    let vy = 0;
+    if (!snapped && yMax > yMin) {
+      const forceVertical = process.argv.includes('--test-walk-v'); // 调试强制启用
+      if (forceVertical || Math.random() < WALK_VERTICAL_CHANCE) {
+        const roomUp = y - yMin;
+        const roomDown = yMax - y;
+        let vyDir = Math.random() < 0.5 ? -1 : 1;
+        // 贴近某侧边界时改走另一侧，避免一起步就撞边
+        if (vyDir < 0 && roomUp < 8) vyDir = 1;
+        else if (vyDir > 0 && roomDown < 8) vyDir = -1;
+        const room = vyDir < 0 ? roomUp : roomDown;
+        const maxTravel = Math.min(WALK_VERTICAL_MAX, room);
+        if (maxTravel >= 8) {
+          const durSec = Math.max(durationMs, 1) / 1000;
+          // 速度同时受「水平速度比例」和「单次位移上限」约束 → 一定是小范围缓移
+          const speed = Math.min(SPEED * WALK_VERTICAL_RATIO, maxTravel / durSec);
+          vy = vyDir * speed;
+        }
+      }
+    }
+    if (dbg) console.log('[walk] vertical vy=', vy.toFixed(2), 'y0=', b0.y, 'range=', yMin + '~' + yMax);
+
     walkTimer = setInterval(() => {
+      // 窗口可能在走路途中被销毁（重启桌宠、更新退出等）：停止循环，避免 setBounds 抛 Object has been destroyed
+      if (pw.isDestroyed()) { stopWalk(); return; }
       x += (dir >= 0 ? 1 : -1) * SPEED * 0.03;
-      let y = b0.y;
-      if (snapped) y = win.taskbarSnapPos(store.get().scale).y;
+      if (store.get().taskbarSnap) {
+        // 走路途中才打开吸附：立刻回到任务栏线并停掉垂直分量
+        y = win.taskbarSnapPos(store.get().scale).y;
+        vy = 0;
+      } else if (vy !== 0) {
+        y += vy * 0.03;
+        // 撞到工作区上下沿：贴边并停掉垂直分量，水平继续走
+        if (y <= yMin) { y = yMin; vy = 0; }
+        else if (y >= yMax) { y = yMax; vy = 0; }
+      }
       const clamped = Math.min(Math.max(x, xMin), xMax - width);
       if (clamped !== x) {
         // 撞到活动边界：贴边、落盘并提前结束（避免原地踏步）
@@ -678,6 +725,7 @@ function setupIpc(assetsDir) {
         scale: c.scale,
         locked: c.locked,
         taskbarSnap: c.taskbarSnap,
+        alwaysOnTop: c.alwaysOnTop !== false,
         autoLaunch: c.autoLaunch
       },
       skins: listSkins(),
@@ -692,10 +740,17 @@ function setupIpc(assetsDir) {
     const skins = listSkins();
 
     if (patch.scale !== undefined) {
-      const s = parseInt(patch.scale, 10);
-      if (Number.isInteger(s) && s >= 1 && s <= 8 && s !== c.scale) {
+      // 平滑缩放：接受小数（保留 1 位），范围 1.0 ~ 8.0
+      const s = Math.round(Number(patch.scale) * 10) / 10;
+      if (Number.isFinite(s) && s >= 1 && s <= 8 && s !== c.scale) {
+        if (walkTimer) finishWalk(); // 走路途中缩放：先结束旧尺寸的位移循环
         c.scale = s;
         win.applyScale(s, c.taskbarSnap);
+        const pw = win.getPetWin();
+        if (pw) {
+          const nb = pw.getBounds();
+          c.position = { x: nb.x, y: nb.y }; // 缩放用了新锚点，同步落盘位置
+        }
         broadcastConfig();
       }
     }
@@ -721,6 +776,13 @@ function setupIpc(assetsDir) {
       if (c.taskbarSnap) snapPet(); // 开启后立即吸附到任务栏上沿
       broadcastConfig();
     }
+    if (patch.alwaysOnTop !== undefined) {
+      const onTop = !!patch.alwaysOnTop;
+      if (onTop !== (c.alwaysOnTop !== false)) {
+        c.alwaysOnTop = onTop;
+        win.applyAlwaysOnTop(onTop); // 立即生效：取消置顶后落到普通窗口层，可被其他窗口遮挡
+      }
+    }
     if (patch.autoLaunch !== undefined) {
       c.autoLaunch = !!patch.autoLaunch;
       app.setLoginItemSettings({
@@ -729,10 +791,19 @@ function setupIpc(assetsDir) {
         args: ['--hidden']
       });
     }
-    store.save();
+    // 滑杆拖动时事件很密：只改缩放就延迟落盘，其它设置照旧立即保存
+    if (Object.keys(patch).length === 1 && patch.scale !== undefined) {
+      clearTimeout(scaleSaveTimer);
+      scaleSaveTimer = setTimeout(() => {
+        scaleSaveTimer = null;
+        try { store.save(); } catch { /* 忽略 */ }
+      }, 250);
+    } else {
+      store.save();
+    }
     return {
       ok: true,
-      config: { skinId: c.skinId, petName: c.petName, scale: c.scale, locked: c.locked, taskbarSnap: c.taskbarSnap, autoLaunch: c.autoLaunch }
+      config: { skinId: c.skinId, petName: c.petName, scale: c.scale, locked: c.locked, taskbarSnap: c.taskbarSnap, alwaysOnTop: c.alwaysOnTop !== false, autoLaunch: c.autoLaunch }
     };
   });
 
@@ -821,6 +892,8 @@ function startTimers() {
   // 退出前保存
   app.on('before-quit', () => {
     try { store.save(); } catch { /* 忽略 */ }
+    // 退出时一并结束显示桌面守护进程
+    win.stopDesktopGuard();
     // 更新安装前要释放托盘，避免安装器覆盖 exe 时文件被占用
     tray.destroyTray();
   });

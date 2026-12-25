@@ -67,7 +67,7 @@ function renderUpdate(s) {
   } else if (s.status === 'downloading' || s.status === 'available') {
     btn.textContent = '下载中…';
     btn.disabled = true;
-  } else if (s.status === 'dev') {
+  } else if (s.status === 'dev' || s.status === 'unsupported') {
     btn.textContent = '检查更新';
     btn.disabled = true;
   } else {
@@ -78,11 +78,16 @@ function renderUpdate(s) {
   if (prevStatus !== s.status) fitSoon();
 }
 
+function fmtScale(v) {
+  return Number(v).toFixed(1) + 'x';
+}
+
 function renderScale(v) {
-  $('scale').value = v;
-  $('scale-label').textContent = v + 'x';
+  const s = Math.min(SCALE_MAX, Math.max(SCALE_MIN, Math.round(Number(v) * 10) / 10));
+  $('scale').value = s;
+  $('scale-label').textContent = fmtScale(s);
   // 滑杆已填充部分的比例（直角样式用渐变模拟 Win10 的蓝色填充）
-  const ratio = ((v - SCALE_MIN) / (SCALE_MAX - SCALE_MIN)) * 100;
+  const ratio = ((s - SCALE_MIN) / (SCALE_MAX - SCALE_MIN)) * 100;
   $('scale').style.setProperty('--fill', ratio + '%');
 }
 
@@ -235,11 +240,13 @@ async function init() {
   renderUpdate(data.update || { status: 'idle', detail: '启动时自动检查，也可以手动检查。' });
   $('locked').checked = c.locked;
   $('taskbarSnap').checked = c.taskbarSnap;
+  // 「取消置顶」勾选 = 不置顶（alwaysOnTop: false）
+  $('notOnTop').checked = c.alwaysOnTop === false;
   $('autoLaunch').checked = c.autoLaunch;
 
-  // 改动即时生效
+  // 改动即时生效：缩放是 0.1 一档的连续值，拖动过程中实时改变小鸡大小
   $('scale').addEventListener('input', (e) => {
-    const v = parseInt(e.target.value, 10);
+    const v = Math.round(parseFloat(e.target.value) * 10) / 10;
     renderScale(v);
     window.settingsAPI.set({ scale: v });
   });
@@ -250,6 +257,10 @@ async function init() {
 
   $('taskbarSnap').addEventListener('change', (e) => {
     window.settingsAPI.set({ taskbarSnap: e.target.checked });
+  });
+
+  $('notOnTop').addEventListener('change', (e) => {
+    window.settingsAPI.set({ alwaysOnTop: !e.target.checked });
   });
 
   $('autoLaunch').addEventListener('change', (e) => {

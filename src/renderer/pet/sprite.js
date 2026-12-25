@@ -1,4 +1,4 @@
-// 精灵加载与帧动画：16x16 帧，横排 sheet，整数倍缩放，像素风
+// 精灵加载与帧动画：16x16 帧，横排 sheet，支持小数倍连续缩放（最近邻保持像素风）
 // 全部动作统一 2 帧/秒（用户要求）；事件动作按时长循环后回 idle
 // 方向性动作：素材自带朝左/朝右帧（walkL/walkR），无需镜像翻转
 // （源图第 3、4 行的走路/觅食帧已删除；第 6 行前两帧 dozeC 也已删除）
@@ -126,13 +126,19 @@ class Sprite {
     return false;
   }
 
+  // 只改缩放不重载图片（设置页拖动滑杆时高频调用）
+  setScale(scale) {
+    this.scale = scale;
+    this.draw();
+  }
+
   draw() {
     if (!this.ready) return;
     const sheet = this.currentSheet();
-    const s = this.scale;
     this.ctx.imageSmoothingEnabled = false;
     this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
-    this.ctx.drawImage(sheet, this.frame * 16, 0, 16, 16, 0, 0, 16 * s, 16 * s);
+    // 画布宽高由主进程按 round(16 * scale) 设定，直接铺满保证与窗口严丝合缝
+    this.ctx.drawImage(sheet, this.frame * 16, 0, 16, 16, 0, 0, this.canvas.width, this.canvas.height);
     // 更新采样帧
     this.sampleCtx.clearRect(0, 0, 16, 16);
     this.sampleCtx.drawImage(sheet, this.frame * 16, 0, 16, 16, 0, 0, 16, 16);
@@ -157,9 +163,10 @@ class Sprite {
   // cssX/cssY：相对 canvas 左上角的 CSS 像素坐标
   hitTest(cssX, cssY) {
     if (!this.ready) return false;
-    const s = this.scale;
-    const sx = Math.floor(cssX / s);
-    const sy = Math.floor(cssY / s);
+    const w = this.canvas.width || (16 * this.scale);
+    // 按画布实际像素反算 16x16 格坐标（支持小数倍缩放）
+    const sx = Math.floor((cssX * 16) / w);
+    const sy = Math.floor((cssY * 16) / w);
     if (sx < 0 || sy < 0 || sx > 15 || sy > 15) return false;
     try {
       const d = this.sampleCtx.getImageData(sx, sy, 1, 1).data;

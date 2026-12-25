@@ -11,6 +11,12 @@ files:
   - assets/**/*
   - package.json
 
+# 原生小工具（不放进 asar，需作为独立可执行文件运行）：
+# 非置顶模式下的「显示桌面」守护进程
+extraResources:
+  - from: tools/desktop-guard/ShowDesktopGuard.exe
+    to: ShowDesktopGuard.exe
+
 win:
   target:
     - target: nsis

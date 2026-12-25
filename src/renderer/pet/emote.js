@@ -105,7 +105,7 @@ class Emote {
 
   resize(scale) {
     this.scale = scale;
-    const w = EMOTE_FRAME * scale;
+    const w = Math.max(1, Math.round(EMOTE_FRAME * scale)); // 与主进程 round(16 * scale) 对齐
     this.canvas.width = w;
     this.canvas.height = w;
     this.canvas.style.width = w + 'px';
@@ -121,9 +121,9 @@ class Emote {
   }
 
   applyBottom() {
-    const s = this.scale;
-    // 角色画布高 16*s 贴窗口底部；内容顶部距窗口底部 = (16 - headTop) * s
-    this.canvas.style.bottom = (EMOTE_FRAME - this.headTop) * s + 'px';
+    // 角色画布高 = 气泡画布高 = round(16*scale)；内容顶部距窗口底部按实际画布高换算
+    const w = this.canvas.width || Math.round(EMOTE_FRAME * this.scale);
+    this.canvas.style.bottom = ((EMOTE_FRAME - this.headTop) * w / EMOTE_FRAME) + 'px';
   }
 
   // 播放一次完整气泡：入场 0.1s → 主体行 1.5s → 退场 0.2s
@@ -184,13 +184,12 @@ class Emote {
       this.clear();
       return;
     }
-    const s = this.scale;
     this.ctx.imageSmoothingEnabled = false;
     this.clear();
     this.ctx.drawImage(
       this.img,
       this.frame * EMOTE_FRAME, this.row * EMOTE_FRAME, EMOTE_FRAME, EMOTE_FRAME,
-      0, 0, EMOTE_FRAME * s, EMOTE_FRAME * s
+      0, 0, this.canvas.width, this.canvas.height
     );
   }
 }

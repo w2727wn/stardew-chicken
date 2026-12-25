@@ -3,6 +3,7 @@ dist/
 dist2/
 dist3/
 dist4/
+dist-test*/
 *.log
 *.bak
 tools/upgrader/*.exe
