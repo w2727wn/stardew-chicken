@@ -12,6 +12,7 @@ function bubbleHeight(scale) {
 let petWin = null;
 let settingsWin = null;
 let lastAppRoot = null;
+let lastSettingsHeight = 520; // 上次贴合后的内容高度：重新打开时先按这个尺寸显示，减少跳动
 
 // 非置顶模式下的「显示桌面」守护进程（tools/desktop-guard/ShowDesktopGuard.exe）。
 // Windows 的显示桌面会把桌面抬到普通窗口之上，且 Electron 收不到任何事件；
@@ -192,7 +193,7 @@ function createOrShowSettings(appRoot) {
   }
   settingsWin = new BrowserWindow({
     width: 480,
-    height: 520,
+    height: lastSettingsHeight,
     title: '设置',
     // 仿星露谷：无系统标题栏，用像素风自绘标题栏
     // 位置固定：标题栏没有 drag 区域，窗口只能居中显示，用户拖不动
@@ -212,13 +213,40 @@ function createOrShowSettings(appRoot) {
     }
   });
   settingsWin.setMenu(null);
-  settingsWin.loadFile(path.join(appRoot, 'src', 'renderer', 'settings', 'index.html'));
-  // 兜底：渲染端若没上报高度，1.2 秒后照常显示，避免窗口始终不出现
+  const sw = settingsWin;
+  // 先显示骨架，再填充数据与贴高：CSS/首帧就绪立即显示，不等 settings:get 与字体量高；
+  // 后续 fitSettingsHeight 只做微调（同时更新 lastSettingsHeight，下次打开直接命中尺寸）
+  const showEarly = () => {
+    if (!sw || sw.isDestroyed() || sw.isVisible()) return;
+    sw.center();
+    sw.show();
+    sw.focus();
+  };
+  sw.once('ready-to-show', showEarly);
+  sw.webContents.once('did-finish-load', showEarly);
+  sw.loadFile(path.join(appRoot, 'src', 'renderer', 'settings', 'index.html'));
+  // 兜底：极少数环境上面两个事件都未触发时，1.2 秒后照常显示，避免窗口始终不出现
   const showTimer = setTimeout(() => {
-    if (settingsWin && !settingsWin.isDestroyed() && !settingsWin.isVisible()) settingsWin.show();
+    if (!sw.isDestroyed() && !sw.isVisible()) showEarly();
   }, 1200);
-  settingsWin.on('closed', () => { clearTimeout(showTimer); settingsWin = null; });
+  sw.on('closed', () => { clearTimeout(showTimer); settingsWin = null; });
   return settingsWin;
+}
+
+// 设置窗口高度贴合当前页内容：宽度固定，只改高度；改完重新居中并记住高度
+function fitSettingsHeight(h) {
+  const sw = settingsWin;
+  if (!sw || sw.isDestroyed()) return;
+  const target = Math.max(240, Math.min(Math.round(Number(h) || 0), 1000));
+  lastSettingsHeight = target;
+  const [w, curH] = sw.getContentSize();
+  if (Math.abs(curH - target) >= 2) sw.setContentSize(w, target, false);
+  const b = sw.getBounds();
+  const wa = screen.getDisplayMatching(b).workArea;
+  const x = Math.round(wa.x + wa.width / 2 - b.width / 2);
+  const y = Math.round(wa.y + wa.height / 2 - b.height / 2);
+  if (b.x !== x || b.y !== y) sw.setBounds({ x, y, width: b.width, height: b.height });
+  if (!sw.isVisible()) { sw.show(); sw.focus(); }
 }
 
 function getPetWin() { return petWin; }
@@ -235,6 +263,7 @@ module.exports = {
   applyAlwaysOnTop,
   stopDesktopGuard,
   createOrShowSettings,
+  fitSettingsHeight,
   getPetWin,
   getSettingsWin
 };

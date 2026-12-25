@@ -48,6 +48,8 @@ class Sprite {
     this.doneReported = false;
     this.scale = 4;
     this.ready = false;
+    this.skinRev = 0;   // 皮肤版本：参与绘制签名，换肤后强制重绘
+    this.lastSig = '';  // 上一次实际绘制的状态签名（用于跳过无变化的重绘）
   }
 
   // skinDir: 皮肤目录绝对路径
@@ -70,8 +72,10 @@ class Sprite {
       if (!this.sheets[a]) this.sheets[a] = idleImg;
     }
     this.ready = !!idleImg;
+    this.skinRev++;
+    this.lastSig = '';
     this.setAction(this.baseIdle);
-    this.draw(0);
+    this.draw();
   }
 
   // once: 播完自动结束；loops: once 时循环次数（默认 1）
@@ -106,6 +110,8 @@ class Sprite {
   // 帧推进；once 动作播完所有循环后返回 true（由调用方切回 idle）
   tick(ts) {
     if (!this.ready) return false;
+    // 新动作的第一帧先完整展示一个间隔，再切到下一帧
+    if (!this.lastFrameTime) this.lastFrameTime = ts;
     const fps = FPS[this.action] || 2;
     const interval = 1000 / fps;
     if (ts - this.lastFrameTime >= interval) {
@@ -135,6 +141,10 @@ class Sprite {
   draw() {
     if (!this.ready) return;
     const sheet = this.currentSheet();
+    // 动作/帧/缩放/皮肤都没变时不重画，避免每帧产生无意义的合成
+    const sig = this.skinRev + '|' + this.action + '|' + this.frame + '|' + this.canvas.width + 'x' + this.canvas.height;
+    if (sig === this.lastSig) return;
+    this.lastSig = sig;
     this.ctx.imageSmoothingEnabled = false;
     this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
     // 画布宽高由主进程按 round(16 * scale) 设定，直接铺满保证与窗口严丝合缝

@@ -87,6 +87,8 @@ class Emote {
     this.active = false;
     this.startTs = 0;
     this.cooldownUntil = 0; // 冷却结束时间（performance.now 时间轴）
+    this.imgRev = 0;        // 气泡素材版本，参与去重签名
+    this.lastSig = '';      // 上次绘制状态签名：内容未变时跳过清屏/重绘
   }
 
   async load(src, scale) {
@@ -96,6 +98,8 @@ class Emote {
     try {
       this.img = await loadImage(fileUrl(src));
       this.ready = true;
+      this.imgRev++;
+      this.lastSig = '';
     } catch {
       this.img = null;
       this.ready = false;
@@ -112,6 +116,7 @@ class Emote {
     this.canvas.style.height = w + 'px';
     this.applyBottom();
     this.ctx.imageSmoothingEnabled = false;
+    this.lastSig = ''; // 尺寸变化会清空画布，下一帧按需重画
   }
 
   // 头顶空白行数（素材格上部常有透明行）：气泡尾巴要正好落在头顶，纵向不留空隙
@@ -177,15 +182,22 @@ class Emote {
 
   clear() {
     this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+    this.lastSig = 'idle';
   }
 
   draw() {
+    // 气泡未播放且画布已经清空 → 什么都不做（空闲时不产生任何绘制指令）
+    const sig = (this.active && this.img)
+      ? (this.imgRev + '|' + this.row + '|' + this.frame + '|' + this.canvas.width + 'x' + this.canvas.height)
+      : 'idle';
+    if (sig === this.lastSig) return;
+    this.lastSig = sig;
     if (!this.active || !this.img) {
-      this.clear();
+      this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
       return;
     }
     this.ctx.imageSmoothingEnabled = false;
-    this.clear();
+    this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
     this.ctx.drawImage(
       this.img,
       this.frame * EMOTE_FRAME, this.row * EMOTE_FRAME, EMOTE_FRAME, EMOTE_FRAME,

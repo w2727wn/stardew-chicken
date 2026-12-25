@@ -1,7 +1,7 @@
 {
   "name": "desktop-pet",
   "productName": "Stardew Chicken",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "description": "Stardew Chicken - 像素桌面小鸡：托盘常驻、换肤、改名、好感、随机事件",
   "main": "src/main/index.js",
   "author": "aze",

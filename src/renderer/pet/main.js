@@ -12,13 +12,25 @@ let cfg = { scale: 4, skinId: '', skinDir: '', locked: false };
 let dragging = false;
 let clickTimer = null;
 
-// ---------- 帧动画循环 ----------
+// ---------- 帧动画循环（按需调度）----------
+// 角色只有 2 帧/秒（打盹 0.5 帧/秒），气泡仅点击后 1.8 秒内播放：
+// - 空闲时用定时器对齐到下一帧，不再常驻 requestAnimationFrame；
+// - 气泡播放期间才用 rAF 驱动 25ms 级过渡帧；
+// - 精灵/气泡绘制做过状态签名去重，内容不变时不会重画。
 let walking = false;    // 当前事件带移动（走路）
 let lastWalkDir = -1;   // 最近一次走路的方向（走路前后插对应待机用）
 let pendingPose = null; // 事件结束后要恢复的待机姿势（点击类事件保持原姿势）
 
-function loop(ts) {
-  const done = sprite.tick(ts);
+let rafId = 0;
+let frameTimer = 0;
+let inFrame = false;
+
+function frame(ts) {
+  rafId = 0;
+  frameTimer = 0;
+  inFrame = true;
+  const now = typeof ts === 'number' ? ts : performance.now();
+  const done = sprite.tick(now);
   if (done) {
     if (walking) {
       walking = false;
@@ -37,11 +49,42 @@ function loop(ts) {
     }
   }
   sprite.draw();
-  emote.tick(ts);
+  emote.tick(now);
   emote.draw();
-  requestAnimationFrame(loop);
+  inFrame = false;
+  scheduleNext(now);
 }
-requestAnimationFrame(loop);
+
+// 排下一帧：气泡播放中走 rAF；否则按当前动作帧率用一个定时器等到下一帧
+function scheduleNext(now) {
+  if (emote.active) {
+    if (!rafId) rafId = requestAnimationFrame(frame);
+    return;
+  }
+  if (!sprite.ready) {
+    if (!frameTimer) frameTimer = setTimeout(() => { frameTimer = 0; frame(performance.now()); }, 250);
+    return;
+  }
+  const fps = (window.__petSprite.FPS && window.__petSprite.FPS[sprite.action]) || 2;
+  const interval = 1000 / fps;
+  const nowMs = performance.now();
+  const last = sprite.lastFrameTime || nowMs;
+  let delay = last + interval - nowMs;
+  if (!(delay > 0)) delay = 16;
+  delay = Math.max(16, Math.min(delay, interval));
+  if (!frameTimer) {
+    frameTimer = setTimeout(() => { frameTimer = 0; frame(performance.now()); }, delay);
+  }
+}
+
+// 外部状态变化（换动作/换皮肤/气泡触发等）后立即推进一帧并重排定时器；
+// 在 frame 内部调用时由 frame 尾部统一调度，避免递归
+function kick() {
+  if (inFrame) return;
+  if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }
+  if (frameTimer) { clearTimeout(frameTimer); frameTimer = 0; }
+  frame(performance.now());
+}
 
 // ---------- 待机状态机 ----------
 // 2 种单帧待机姿势：idle1 朝左站 / idle2 朝右站，随机停留 5~12 秒轮换
@@ -63,6 +106,7 @@ function enterIdle(preferPose) {
     // 皮肤没有三态待机（如占位猫）→ 用基础待机帧
     currentIdlePose = null;
     sprite.setAction(sprite.baseIdle);
+    kick();
     return;
   }
   let pose = preferPose && avail.includes(preferPose) ? preferPose : null;
@@ -72,6 +116,7 @@ function enterIdle(preferPose) {
   }
   currentIdlePose = pose;
   sprite.setAction(pose);
+  kick();
   idleTimer = setTimeout(() => { idleTimer = null; enterIdle(); }, randMs(IDLE_MS));
 }
 
@@ -80,6 +125,7 @@ function resumeIdle() {
   cancelIdleTimer();
   if (currentIdlePose && sprite.loaded.has(currentIdlePose)) {
     sprite.setAction(currentIdlePose);
+    kick();
     idleTimer = setTimeout(() => { idleTimer = null; enterIdle(); }, randMs(IDLE_MS));
   } else {
     enterIdle();
@@ -114,6 +160,7 @@ async function applyConfig(c) {
   if (!emote.ready) await emote.load(c.emoteSrc, c.scale);
 
   updateCursor();
+  kick();
 }
 
 function updateCursor() {
@@ -189,7 +236,7 @@ setInterval(async () => {
   try { p = await window.petAPI.cursorPos(); } catch { return; }
   if (seq !== hoverSeq || dragging) return;
   window.petAPI.hover(hitAtScreen(p));
-}, 250);
+}, 500);
 
 // ---------- 拖拽 ----------
 // 只有真正拖动才通知主进程 dragStart/dragEnd：
@@ -208,6 +255,7 @@ function startDrag(e) {
   pendingPose = null;
   cancelIdleTimer();
   sprite.setAction(currentIdlePose || sprite.baseIdle);
+  kick();
   dragging = true;
   updateCursor();
   // 用按下点作为拖拽起点，窗口不会因为阈值位移而跳一下
@@ -236,6 +284,7 @@ document.addEventListener('mouseup', () => {
 canvas.addEventListener('click', (e) => {
   if (dragging || !hitAt(e)) return;
   emote.trigger(sprite.action); // 立即出气泡，不等双击判定
+  kick();
   clearTimeout(clickTimer);
   clickTimer = setTimeout(() => {
     window.petAPI.interact('onClick');
@@ -245,6 +294,7 @@ canvas.addEventListener('click', (e) => {
 canvas.addEventListener('dblclick', (e) => {
   if (dragging || !hitAt(e)) return;
   emote.trigger(sprite.action);
+  kick();
   clearTimeout(clickTimer);
   window.petAPI.interact('onDoubleClick');
 });
@@ -274,6 +324,7 @@ function startEventAction(name, dir, ev) {
   // 点击类事件（keepPose）播完回到原待机姿势；其他事件播完随机换姿势
   pendingPose = ev.keepPose ? (currentIdlePose || null) : null;
   sprite.setAction(name, { once: true, dir });
+  kick();
   const frames = sprite.frameCount(sprite.action);
   // 按动作实际帧率折算单轮时长（打盹 0.5 帧/秒，每帧 2 秒）
   const fps = (window.__petSprite.FPS && window.__petSprite.FPS[sprite.action]) || 2;
@@ -327,6 +378,7 @@ async function playEvent(ev) {
     cancelIdleTimer();
     currentIdlePose = dir < 0 ? 'idle1' : 'idle2';
     sprite.setAction(currentIdlePose);
+    kick();
     setTimeout(() => {
       walkPending = false;
       if (seq !== eventSeq || dragging) return; // 已被拖拽/新事件打断
@@ -369,11 +421,12 @@ window.__petDebug = () => ({
 // 调试探针：强制播放指定行气泡（--test-emote 用）
 window.__petEmotePlay = (row) => {
   emote.play(row);
+  kick();
   return { bodyRow: emote.bodyRow, phase: emote.phase, row: emote.row, frame: emote.frame };
 };
 
 // 调试探针：按当前动作随机触发一次气泡，返回选中的行
-window.__petEmoteTrigger = () => emote.trigger(sprite.action);
+window.__petEmoteTrigger = () => { const r = emote.trigger(sprite.action); kick(); return r; };
 
 // 调试探针：清空气泡冷却（--test-emote 统计分布 / 连续触发用）
 window.__petEmoteCdClear = () => {

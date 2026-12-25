@@ -20,6 +20,7 @@ const PET_NAME_MAX = 8;
 const WALK_VERTICAL_CHANCE = 0.45; // 每次走路附带上下移动的概率
 const WALK_VERTICAL_RATIO = 0.36;  // 垂直速度相对水平速度的比例（比水平慢，像散步时轻微起伏）
 const WALK_VERTICAL_MAX = 64;      // 单次走路的垂直位移上限（px），保证只是"小范围"移动
+const WALK_TICK_MS = 40;           // 走路位移节拍：30ms → 40ms（25fps），减少 setBounds/重合成次数
 
 // 运行时状态（不落盘）
 let dragging = false;
@@ -684,13 +685,14 @@ function setupIpc(assetsDir) {
     walkTimer = setInterval(() => {
       // 窗口可能在走路途中被销毁（重启桌宠、更新退出等）：停止循环，避免 setBounds 抛 Object has been destroyed
       if (pw.isDestroyed()) { stopWalk(); return; }
-      x += (dir >= 0 ? 1 : -1) * SPEED * 0.03;
+      const dt = WALK_TICK_MS / 1000;
+      x += (dir >= 0 ? 1 : -1) * SPEED * dt;
       if (store.get().taskbarSnap) {
         // 走路途中才打开吸附：立刻回到任务栏线并停掉垂直分量
         y = win.taskbarSnapPos(store.get().scale).y;
         vy = 0;
       } else if (vy !== 0) {
-        y += vy * 0.03;
+        y += vy * dt;
         // 撞到工作区上下沿：贴边并停掉垂直分量，水平继续走
         if (y <= yMin) { y = yMin; vy = 0; }
         else if (y >= yMax) { y = yMax; vy = 0; }
@@ -707,7 +709,7 @@ function setupIpc(assetsDir) {
       if (Date.now() - started >= durationMs) {
         finishWalk();
       }
-    }, 30);
+    }, WALK_TICK_MS);
   });
 
   ipcMain.on('pet:walk-stop', () => finishWalk());
@@ -808,20 +810,9 @@ function setupIpc(assetsDir) {
   });
 
   // 设置窗口高度贴合当前页内容：宽度固定，只改高度；改完重新居中
+  // （窗口不再等这里才首次显示：createOrShowSettings 在 ready-to-show 时就会先显示骨架）
   ipcMain.on('settings:fit-height', (_e, h) => {
-    const sw = win.getSettingsWin();
-    if (!sw || sw.isDestroyed()) return;
-    const target = Math.max(240, Math.min(Math.round(Number(h) || 0), 1000));
-    const [w, curH] = sw.getContentSize();
-    if (Math.abs(curH - target) >= 2) sw.setContentSize(w, target, false);
-    // 位置固定：始终摆在所在屏幕正中（窗口不可拖动）
-    const b = sw.getBounds();
-    const wa = screen.getDisplayMatching(b).workArea;
-    const x = Math.round(wa.x + wa.width / 2 - b.width / 2);
-    const y = Math.round(wa.y + wa.height / 2 - b.height / 2);
-    if (b.x !== x || b.y !== y) sw.setBounds({ x, y, width: b.width, height: b.height });
-    // 首次贴合完成后再显示窗口（创建时是隐藏的）
-    if (!sw.isVisible()) { sw.show(); sw.focus(); }
+    win.fitSettingsHeight(h);
   });
 
   ipcMain.on('app:quit', () => app.quit());
@@ -851,7 +842,9 @@ function migrateLegacyConfig(dataDir) {
   }
 }
 
+let skinsCache = null; // 皮肤清单在单次运行内不变：启动时读一次，设置页重复打开不再反复做磁盘检查
 function listSkins() {
+  if (skinsCache) return skinsCache;
   const manifestPath = path.join(appRoot, 'assets', 'skins', 'manifest.json');
   let manifest = { skins: [] };
   try {
@@ -872,6 +865,7 @@ function listSkins() {
         preview: hit || path.join(dir, 'idle1.png')
       };
     });
+  skinsCache = skins;
   return skins;
 }
 
