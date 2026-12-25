@@ -41,8 +41,29 @@ function toast(body) {
   } catch { /* 通知失败不影响更新流程 */ }
 }
 
+// 把底层异常（含长 URL）收敛成简短可读的提示，避免原始 HTTP/网络报错出现在界面上
+function friendlyError(e, wasDownloading) {
+  const raw = String((e && e.message) || e || '');
+  const head = wasDownloading ? '新版本下载失败' : '检查更新失败';
+  const statusCode = (raw.match(/\b([45]\d\d)\b/) || [])[1];
+  if (/sha512|checksum/i.test(raw)) {
+    return '安装包校验失败，请稍后重试。';
+  }
+  if (statusCode) {
+    if (statusCode === '404') return `${head}：未找到更新文件（404），请稍后重试。`;
+    if (statusCode === '429') return `${head}：请求过于频繁（429），请稍后再试。`;
+    if (statusCode[0] === '5') return `${head}：更新服务器暂时不可用（${statusCode}），请稍后重试。`;
+    return `${head}（${statusCode}），请稍后重试。`;
+  }
+  if (/ENOTFOUND|EAI_AGAIN|ETIMEDOUT|ECONNRESET|ECONNREFUSED|net::ERR|socket hang up|timed? ?out/i.test(raw)) {
+    return `${head}：网络连接异常，请检查网络后重试。`;
+  }
+  return `${head}，请稍后重试。`;
+}
+
 function fail(e) {
-  set({ status: 'error', detail: String((e && e.message) || e || '检查更新失败。').slice(0, 120) });
+  const wasDownloading = ['downloading', 'available'].includes(state.status);
+  set({ status: 'error', detail: friendlyError(e, wasDownloading) });
 }
 
 // 便携版 / 缺少更新配置的构建不支持 electron-updater：

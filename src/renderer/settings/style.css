@@ -241,6 +241,12 @@ body {
   font-size: var(--fs);
   color: var(--ink-3);
   line-height: calc(var(--fs) * 1.35);
+  /* 兜底：提示文字再长也最多显示 3 行，不撑破卡片或挤到按钮 */
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
 }
 .value {
   flex: 0 0 auto;
