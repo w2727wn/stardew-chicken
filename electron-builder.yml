@@ -29,12 +29,13 @@ win:
   # 尚无 Authenticode 证书，关闭更新包发布者校验（靠 latest.yml 的 sha512 校验完整性）
   verifyUpdateCodeSignature: false
 
-# 在线更新源：GitHub Releases（公开仓库，客户端匿名可读）
+# 在线更新源：阿里云 OSS（上海，公共读）。
+# 更新目录需与 OSS 上的前缀一致（末尾斜杠必填），对象布局：
+#   stardew/latest.yml、stardew/StardewChicken-Setup-*.exe、*.blockmap
+# GitHub Releases 仅作为备份与手动下载，不再作为客户端更新源。
 publish:
-  provider: github
-  owner: w2727wn
-  repo: stardew-chicken
-  releaseType: release
+  provider: generic
+  url: https://stardew-chicken-update.oss-cn-shanghai.aliyuncs.com/stardew/
 
 nsis:
   oneClick: false

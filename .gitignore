@@ -8,3 +8,4 @@ dist-test*/
 *.bak
 tools/upgrader/*.exe
 tools/upgrader/*.o
+.oss-credentials.json

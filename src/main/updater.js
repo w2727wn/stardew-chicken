@@ -70,7 +70,7 @@ function fail(e) {
 // 便携版每次运行都解压到 %TEMP% 随机目录，没有 resources/app-update.yml，也无法用 NSIS 覆盖安装
 function unsupportedReason() {
   if (process.env.PORTABLE_EXECUTABLE_DIR) {
-    return '便携版不支持在线更新，请到 GitHub Releases 手动下载新版本。';
+    return '便携版不支持在线更新，请手动下载新版本替换。';
   }
   const config = path.join(process.resourcesPath || '', 'app-update.yml');
   if (!config || !fs.existsSync(config)) {

@@ -22,28 +22,41 @@ npm run dist       # 产出 dist/ 下的 NSIS 安装包 + 便携版 exe
 
 ## 在线更新
 
-应用内置 [electron-updater](https://www.electron.build/auto-update)，更新源是 GitHub Releases：`w2727wn/stardew-chicken`（地址在构建时由 `electron-builder.yml` 的 `publish` 写入 `resources/app-update.yml`）。
+应用内置 [electron-updater](https://www.electron.build/auto-update)，更新源是**阿里云 OSS（上海）**：`https://stardew-chicken-update.oss-cn-shanghai.aliyuncs.com/stardew/`（地址在构建时由 `electron-builder.yml` 的 `publish` 写入 `resources/app-update.yml`）。GitHub Releases 仍保留作为备份与手动下载，但客户端不再从 GitHub 检查/下载更新。
 
 - 启动 5 秒后自动检查，之后每 4 小时一次；只下载、不自动重启。
 - 手动入口：托盘右键「检查更新」；设置 → 关于 → 「检查更新」/「立即重启更新」。
-- 仅 NSIS 安装版（`StardewChicken-Setup-x.y.z.exe`）支持自动更新。便携版解压在 `%TEMP%` 随机目录、没有 `resources/app-update.yml`，启动时会自动识别并显示「便携版不支持在线更新，请到 GitHub Releases 手动下载」，「检查更新」按钮禁用，不再发起请求也不会报 ENOENT。
+- 仅 NSIS 安装版（`StardewChicken-Setup-x.y.z.exe`）支持自动更新。便携版解压在 `%TEMP%` 随机目录、没有 `resources/app-update.yml`，启动时会自动识别并显示「便携版不支持在线更新，请手动下载新版本替换」，「检查更新」按钮禁用，不再发起请求也不会报 ENOENT。
 - 更新只覆盖安装目录；配置在 `%APPDATA%\Stardew Chicken\pet-config.json`，好感、名字、皮肤、缩放、位置、开机自启都会保留。
 - 目前没有 Authenticode 证书，`win.verifyUpdateCodeSignature` 显式设为 `false`，安装包完整性由 `latest.yml` 的 sha512 校验保证。
 
 ### 发版流程
 
-1. 改 `package.json` 的 `version`（如 `1.0.2`）
+1. 改 `package.json` 的 `version`（如 `1.0.7`）
 2. `npm run dist`
-3. 把 `dist/` 下这三个文件发到 GitHub Release：
+3. 上传到 OSS 的 `stardew/` 目录（`latest.yml` 会自动最后上传）：
+
+```bash
+node scripts/upload-oss.js \
+  dist/latest.yml \
+  dist/StardewChicken-Setup-1.0.7.exe \
+  dist/StardewChicken-Setup-1.0.7.exe.blockmap \
+  dist/StardewChicken-Portable-1.0.7.exe
+```
+
+凭据：环境变量 `OSS_ACCESS_KEY_ID` / `OSS_ACCESS_KEY_SECRET`（建议只授权 `stardew-chicken-update` 桶的 RAM 子账号），或项目根目录 `.oss-credentials.json`（已忽略提交）：`{ "accessKeyId": "...", "accessKeySecret": "..." }`。脚本会设置对象 ACL 为公共读并用匿名 HEAD 校验；Bucket 需关闭「阻止公共访问」，无需把整个桶改成公共读。旧版本的 `.blockmap` 留在桶里以便差分更新。
+
+4. GitHub Release 作为备份/桥接同步一份：
 
 ```bash
 GH_TOKEN=<token> node scripts/publish-release.js \
   dist/latest.yml \
-  dist/StardewChicken-Setup-1.0.2.exe \
-  dist/StardewChicken-Setup-1.0.2.exe.blockmap
+  dist/StardewChicken-Setup-1.0.7.exe \
+  dist/StardewChicken-Setup-1.0.7.exe.blockmap \
+  dist/StardewChicken-Portable-1.0.7.exe
 ```
 
-> 也可以 `GH_TOKEN=<token> npm run dist -- --publish always`，由 electron-builder 直接建 Release 并上传。
+> 也可以 `GH_TOKEN=<token> npm run dist -- --publish always` 直传 GitHub（需要时手动指定，默认配置已是 OSS generic 源）。
 
 ### 旧版升级工具（tools/upgrader）
 
