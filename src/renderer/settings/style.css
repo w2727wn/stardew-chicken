@@ -46,6 +46,7 @@ body {
 
 /* ---------- 窗口框 ---------- */
 .window {
+  position: relative;
   height: 100%;
   display: flex;
   flex-direction: column;
@@ -118,7 +119,7 @@ body {
   position: relative;
   width: 100%;
   height: 40px;
-  padding: 0 6px 0 34px;
+  padding: 0 6px 0 40px;
   border: 2px solid transparent;
   background: transparent;
   color: var(--ink);
@@ -126,21 +127,23 @@ body {
   text-align: left;
   cursor: pointer;
 }
-/* 星露谷素材图标（14×16 源像素、外框已裁掉），按 2 倍整数放大显示 28×32。
+/* 星露谷物品图标（16×16 源像素，由 scripts/build-nav-icons.js 从
+   assets/settings/nav-icons.aseprite 切出），按 2 倍整数放大显示 32×32。
    绝对定位 + 偶数 CSS 尺寸：150% 缩放下每个源像素正好 3 设备像素，锐利且
    所有边缘都落在整数设备像素上，不会把旁边的文字拖进半像素位置导致发虚。 */
 .nav-icon {
   position: absolute;
-  left: 2px;
+  left: 4px;
   top: 4px;
-  width: 28px;
+  width: 32px;
   height: 32px;
-  background: center / 28px 32px no-repeat;
+  background: center / 32px 32px no-repeat;
   image-rendering: pixelated;
 }
 .nav-item[data-page="appearance"] .nav-icon { background-image: url('../../../assets/settings/nav-appearance.png'); }
 .nav-item[data-page="affinity"]    .nav-icon { background-image: url('../../../assets/settings/nav-affinity.png'); }
 .nav-item[data-page="behavior"]    .nav-icon { background-image: url('../../../assets/settings/nav-behavior.png'); }
+.nav-item[data-page="collection"]  .nav-icon { background-image: url('../../../assets/settings/nav-collection.png'); }
 .nav-item[data-page="about"]       .nav-icon { background-image: url('../../../assets/settings/nav-about.png'); }
 .nav-item:hover {
   background: rgba(255, 244, 214, 0.75);
@@ -151,6 +154,42 @@ body {
   border-color: var(--line-dark);
   box-shadow: inset 0 0 0 1px var(--gold), 2px 2px 0 rgba(91, 43, 42, 0.25);
 }
+
+/* ---------- 左栏底部：每日垃圾桶（水平居中，图标到左栏左右侧与底部的距离一致）----------
+   图标显示尺寸 32×48（按钮 42×56 含透明边）：左栏内侧宽 102，居中后左右各 35px；
+   底部 = 按钮内下边 4 + 脚部 19 + 左栏 padding-bottom 12 = 35px，三面等距。 */
+.nav-foot {
+  margin-top: auto;
+  padding: 8px 0 19px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+.nav-trash {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 56px;
+  padding: 0;
+  border: 2px solid transparent;
+  background: transparent;
+  cursor: pointer;
+}
+.nav-trash img {
+  width: 32px;
+  height: 48px;
+  image-rendering: pixelated;
+  filter: drop-shadow(2px 2px 0 rgba(91, 43, 42, 0.22));
+}
+.nav-trash:hover:not(:disabled) {
+  background: rgba(255, 244, 214, 0.75);
+  border-color: rgba(138, 74, 30, 0.4);
+}
+.nav-trash:hover:not(:disabled) img { transform: translateY(-1px); }
+.nav-trash:active:not(:disabled) img { transform: translateY(1px); }
+.nav-trash:focus-visible { outline: 2px solid var(--gold); outline-offset: 1px; }
+.nav-trash:disabled { cursor: default; }
+.nav-trash:disabled img { filter: grayscale(1); opacity: 0.35; }
 
 .content {
   flex: 1 1 auto;
@@ -295,6 +334,91 @@ body {
   box-shadow: inset 0 0 0 2px var(--gold);
 }
 .skin-item.is-active span { color: var(--green); }
+
+/* ---------- 图鉴：物品网格 ---------- */
+.collection-card { overflow: hidden; }
+.collection-grid {
+  display: grid;
+  grid-template-columns: repeat(8, 32px);
+  justify-content: space-between;
+  align-content: start;
+  gap: 6px 0;
+  height: 392px;          /* 固定高度，页面内滚动，不把设置窗口整体拉高 */
+  padding: 10px;
+  overflow-y: auto;
+  overflow-x: hidden;
+}
+.collection-item {
+  width: 32px;
+  height: 32px;
+  background-image: url('../../../assets/collection/items.png');
+  background-repeat: no-repeat;
+  background-size: 768px 1088px; /* 原图 384×544 的 2 倍（16px 格 → 32px） */
+  image-rendering: pixelated;
+  /* 未获得：灰暗剪影；获得后移除该滤镜恢复原色 */
+  filter: grayscale(1) brightness(0.45) opacity(0.55);
+}
+.collection-item.is-owned {
+  filter: none;
+  /* 已获得：加深背景灰色块，和未获得的剪影明显区分 */
+  background-color: #b8b0a0;
+  box-shadow: inset 0 0 0 1px #948b78;
+}
+
+/* ---------- 顶部奖励浮窗 ---------- */
+.reward-card {
+  position: absolute;
+  top: 12px;
+  left: 50%;
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 176px;
+  max-width: 300px;
+  padding: 8px 8px 8px 12px;
+  background: var(--paper-3);
+  border: 2px solid var(--line-dark);
+  box-shadow: inset 0 0 0 2px var(--gold), 3px 3px 0 rgba(91, 43, 42, 0.28);
+  transform: translateX(-50%);
+}
+.reward-card[hidden] { display: none; }
+.reward-card.is-show { animation: reward-in 0.18s steps(3, end) both; }
+@keyframes reward-in {
+  from { opacity: 0; transform: translate(-50%, -10px); }
+  to { opacity: 1; transform: translate(-50%, 0); }
+}
+.reward-icon {
+  flex: 0 0 32px;
+  width: 32px;
+  height: 32px;
+  background-image: url('../../../assets/collection/items.png');
+  background-repeat: no-repeat;
+  background-size: 768px 1088px;
+  image-rendering: pixelated;
+}
+.reward-text {
+  flex: 1 1 auto;
+  font-size: var(--fs);
+  color: var(--ink);
+  white-space: nowrap;
+  text-shadow: 0 1px 0 #fff5d8;
+}
+.reward-card.is-new .reward-text { color: var(--green); }
+.reward-close {
+  flex: 0 0 22px;
+  width: 22px;
+  height: 22px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 2px solid var(--line);
+  background: #f7dcae;
+  color: #5b2b2a;
+  cursor: pointer;
+}
+.reward-close:hover { background: #ffd284; color: var(--red); }
+.reward-close:focus-visible { outline: 2px solid var(--gold); outline-offset: 1px; }
 
 /* ---------- 好感：像素爱心 ---------- */
 .affinity {

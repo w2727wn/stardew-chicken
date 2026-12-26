@@ -15,7 +15,9 @@ function createStore(dataDir) {
     autoLaunch: false,
     affinity: 0,         // 好感度 0~5，每 0.5 一档
     affinityDate: '',    // 当日进度所属日期（YYYY-MM-DD）
-    affinityToday: 0     // 当日已获得的好感（每天上限 0.5）
+    affinityToday: 0,    // 当日已获得的好感（每天上限 0.5）
+    collection: [],      // 图鉴：已获得的物品 ID（原图格子编号 r*cols+c）
+    collectionDate: ''   // 上次从垃圾桶领取物品的日期（YYYY-MM-DD）
   };
   let data;
   try {

@@ -13,5 +13,8 @@ contextBridge.exposeInMainWorld('settingsAPI', {
   updateCheck: () => ipcRenderer.invoke('update:check'),
   updateInstall: () => ipcRenderer.invoke('update:install'),
   onUpdateState: (cb) => ipcRenderer.on('update:state', (_e, s) => cb(s)),
+  // 图鉴与每日垃圾桶
+  collectionGet: () => ipcRenderer.invoke('collection:get'),
+  collectionDraw: () => ipcRenderer.invoke('collection:draw'),
   quitApp: () => ipcRenderer.send('app:quit')
 });

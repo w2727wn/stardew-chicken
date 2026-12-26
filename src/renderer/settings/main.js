@@ -49,6 +49,111 @@ function renderAffinity(a) {
   $('affinity-desc').textContent = lastAffinityDesc;
 }
 
+// ---------- 图鉴与每日垃圾桶 ----------
+let collectionState = null;
+const collectionEls = new Map(); // 物品 id -> 网格格子元素
+let rewardTimer = 0;
+let collectionDayTimer = 0;
+
+function itemBgPos(item) {
+  return `${-item.c * 32}px ${-item.r * 32}px`;
+}
+
+// 渲染/更新图鉴：首次构建 708 个格子，之后只切换已获得状态
+function renderCollection(state) {
+  if (!state) return;
+  collectionState = state;
+  const grid = $('collection-grid');
+  const items = state.items || [];
+  if (!collectionEls.size) {
+    const frag = document.createDocumentFragment();
+    for (const it of items) {
+      const el = document.createElement('div');
+      el.className = 'collection-item';
+      el.style.backgroundPosition = itemBgPos(it);
+      el.dataset.id = String(it.id);
+      collectionEls.set(it.id, el);
+      frag.appendChild(el);
+    }
+    grid.appendChild(frag);
+  }
+  const owned = new Set(state.owned || []);
+  for (const [id, el] of collectionEls) el.classList.toggle('is-owned', owned.has(id));
+  $('collection-progress').textContent = `已收集 ${owned.size} / ${state.total}`;
+  updateTrashButton(!!state.canDraw);
+}
+
+function updateTrashButton(canDraw) {
+  const btn = $('trash-btn');
+  if (!btn) return;
+  btn.disabled = !canDraw;
+  btn.title = canDraw ? '每日礼物：点击随机获得一件物品' : '今天已经领过了，明天再来';
+}
+
+function hideReward() {
+  clearTimeout(rewardTimer);
+  rewardTimer = 0;
+  const card = $('reward-card');
+  if (!card) return;
+  card.hidden = true;
+  card.classList.remove('is-show');
+}
+
+// 窗口顶部悬浮卡片：显示抽到的物品与「新收录 / 重复获得」，5 秒后自动收起
+function showReward(item, isNew) {
+  const card = $('reward-card');
+  if (!card || !item) return;
+  $('reward-icon').style.backgroundPosition = itemBgPos(item);
+  $('reward-text').textContent = isNew ? '新收录' : '重复获得';
+  card.classList.toggle('is-new', !!isNew);
+  card.hidden = false;
+  card.classList.remove('is-show');
+  void card.offsetWidth;
+  card.classList.add('is-show');
+  clearTimeout(rewardTimer);
+  rewardTimer = setTimeout(hideReward, 5000);
+}
+
+// 设置窗口开着跨过零点时，自动刷新垃圾桶的可领取状态
+function scheduleCollectionDayRefresh() {
+  const now = new Date();
+  const next = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, 0, 0, 2);
+  clearTimeout(collectionDayTimer);
+  collectionDayTimer = setTimeout(async () => {
+    try {
+      const state = await window.settingsAPI.collectionGet();
+      if (state) renderCollection(state);
+    } catch { /* 忽略，下一次打开设置会重新读取 */ }
+    scheduleCollectionDayRefresh();
+  }, Math.max(1000, next.getTime() - now.getTime()));
+}
+
+async function setupCollection() {
+  try {
+    const state = await window.settingsAPI.collectionGet();
+    if (state) renderCollection(state);
+  } catch { /* 图鉴读取失败不影响其它设置 */ }
+  scheduleCollectionDayRefresh();
+
+  $('trash-btn').addEventListener('click', async () => {
+    const btn = $('trash-btn');
+    if (btn.disabled) return;
+    btn.disabled = true;
+    try {
+      const res = await window.settingsAPI.collectionDraw();
+      if (res) {
+        renderCollection(res);
+        if (res.ok && res.item) showReward(res.item, res.isNew);
+      } else {
+        updateTrashButton(!!(collectionState && collectionState.canDraw));
+      }
+    } catch {
+      updateTrashButton(!!(collectionState && collectionState.canDraw));
+    }
+  });
+  $('reward-close').addEventListener('click', hideReward);
+}
+
 // ---------- 在线更新 ----------
 let updateState = null;
 
@@ -225,6 +330,7 @@ function setupNameInput() {
 
 async function init() {
   setupNav();
+  setupCollection();
 
   const data = await window.settingsAPI.get();
   skins = data.skins || [];

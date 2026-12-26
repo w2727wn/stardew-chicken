@@ -6,6 +6,7 @@ const fs = require('fs');
 const { createStore } = require('./store');
 const { createScheduler } = require('./events');
 const affinity = require('./affinity');
+const collection = require('./collection');
 const win = require('./windows');
 const tray = require('./tray');
 const updater = require('./updater');
@@ -816,6 +817,10 @@ function setupIpc(assetsDir) {
   });
 
   ipcMain.on('app:quit', () => app.quit());
+
+  // ---- 图鉴与每日垃圾桶 ----
+  ipcMain.handle('collection:get', () => collection.getState(store, appRoot));
+  ipcMain.handle('collection:draw', () => collection.draw(store, appRoot));
 
   // ---- 在线更新 ----
   ipcMain.handle('update:get', () => updater.getState());

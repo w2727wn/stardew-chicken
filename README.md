@@ -69,6 +69,9 @@ gcc -O2 -municode -mwindows -o StardewChicken-Upgrader.exe upgrader.c upgrader_r
 - **单击**：在头顶弹出一个像素气泡；**双击**：同样弹气泡；**拖拽**：被拎起来跟着鼠标走。气泡按当前状态随机选图案（打盹/啄米/待机各一组），完整播放 1.8 秒（入场 0.1s + 图案 1.5s + 退场 0.2s），**冷却 10 秒**（冷却期内点击不再弹气泡），不改变角色动画。
 - **好感**：共 5 颗心，每次点击 +0.5，同一天最多 +0.5（跨零点恢复）。点击后只在头顶弹气泡，不再有 `+0.5 ♥` 浮层；进度在设置窗口「好感」页和托盘悬停提示里都能看。
 - **右键小鸡本体或托盘图标** → 设置窗口（星露谷像素风，无系统标题栏，窗口固定居中、拖不动）：换皮肤、改名字、调大小（1.0~8.0 倍，0.1 一档连续调节，拖动滑杆时小鸡实时平滑变大变小）、位置固定、取消置顶、开机自启动，以及查看好感爱心；所有设置即时生效并自动保存。窗口尺寸一次定死：宽度固定，高度取「最高那一页」所需的高度，切换左侧分组时窗口大小纹丝不动。
+- **左栏导航图标**：外观（蘑菇）、好感（蓝晶）、行为（装置）、图鉴（紫花）、关于（紫果）五个 16×16 像素图标，按 2 倍显示（32×32）。来源为 `assets/settings/nav-icons.aseprite`（64×64 画布，按 16×16 网格放在前五个格子），运行 `node scripts/build-nav-icons.js` 可重新切出 `assets/settings/nav-*.png`。
+- **左栏导航图标**：外观（蘑菇）、好感（蓝晶）、行为（装置）、图鉴（紫花）、关于（紫果）五个 16×16 像素图标，按 2 倍显示（32×32）。来源为 `assets/settings/nav-icons.aseprite`（64×64 画布，按 16×16 网格放在前五个格子），运行 `node scripts/build-nav-icons.js` 可重新切出 `assets/settings/nav-*.png`。
+- **图鉴与每日垃圾桶**：设置窗口左侧「图鉴」页展示 `assets/collection/items.png`（384×544，24×34 个 16×16 格子，空白格自动跳过，共 628 件物品）的紧凑网格，每行 8 个、2 倍显示，高度固定为内部滚动。未获得的物品显示为灰暗剪影，获得后恢复原色。左下角垃圾桶按钮每天（本地零点）可点一次，从全部 628 件物品中等概率随机抽一件（已获得的仍可能重复抽到）；抽中后在窗口顶部弹出卡片浮窗（5 秒自动收起，带 × 关闭），显示物品图标与「新收录 / 重复获得」。已获得列表与领取日期存在配置项 `collection`、`collectionDate`，旧配置自动兼容。换底图后运行 `node scripts/build-collection.js` 重新生成 `assets/collection/items.json` 清单。
 
 ## 接入自己的皮肤
 
@@ -162,6 +165,9 @@ npx electron scripts/make-chicken-skin.js "<源图.png>" assets/skins/<id> [brow
 | 命令 | 作用 |
 | --- | --- |
 | `npm run icon -- <源图>` | 由 16×16 像素图生成程序图标 `assets/icons/app.ico`（16/32/48/64/128/256）与托盘图标 `assets/icons/tray.png` |
+| `node scripts/build-collection.js [源图]` | 扫描 16×16 网格并跳过空白格，生成图鉴物品清单 `assets/collection/items.json` |
+| `node scripts/build-nav-icons.js [源文件]` | 从 `assets/settings/nav-icons.aseprite` 的 16×16 网格切出 5 个左栏导航图标 `assets/settings/nav-*.png` |
+| `node scripts/build-nav-icons.js [源文件]` | 从 `assets/settings/nav-icons.aseprite` 的 16×16 网格切出 5 个左栏导航图标 `assets/settings/nav-*.png` |
 | `node scripts/verify-png.js <file>` | 解码 PNG 逐行统计像素（调试素材用） |
 | `node scripts/capture.js shot.png` | 截取整屏（调试用） |
 | `node scripts/crop.js in.png out.png x y w h scale` | 裁剪放大截图（调试用） |

@@ -27,7 +27,13 @@
         <button class="nav-item is-active" data-page="appearance"><span class="nav-icon" aria-hidden="true"></span>外观</button>
         <button class="nav-item" data-page="affinity"><span class="nav-icon" aria-hidden="true"></span>好感</button>
         <button class="nav-item" data-page="behavior"><span class="nav-icon" aria-hidden="true"></span>行为</button>
+        <button class="nav-item" data-page="collection"><span class="nav-icon" aria-hidden="true"></span>图鉴</button>
         <button class="nav-item" data-page="about"><span class="nav-icon" aria-hidden="true"></span>关于</button>
+        <div class="nav-foot">
+          <button class="nav-trash" id="trash-btn" type="button" title="每日礼物：点击随机获得一件物品" disabled>
+            <img src="../../../assets/settings/trash.png" alt="垃圾桶" draggable="false" />
+          </button>
+        </div>
       </nav>
 
       <main class="content" id="content">
@@ -203,6 +209,17 @@
           </div>
         </section>
 
+        <!-- 图鉴 -->
+        <section class="page" id="page-collection">
+          <div class="page-head">
+            <h2>图鉴</h2>
+            <p id="collection-progress">已收集 0 / 0</p>
+          </div>
+          <div class="card collection-card">
+            <div class="collection-grid" id="collection-grid"></div>
+          </div>
+        </section>
+
         <!-- 关于 -->
         <section class="page" id="page-about">
           <div class="page-head">
@@ -245,6 +262,23 @@
           </div>
         </section>
       </main>
+    </div>
+
+    <div class="reward-card" id="reward-card" hidden role="status" aria-live="polite">
+      <span class="reward-icon" id="reward-icon" aria-hidden="true"></span>
+      <span class="reward-text" id="reward-text">新收录</span>
+      <button class="reward-close" id="reward-close" type="button" title="关闭" aria-label="关闭">
+        <svg viewBox="0 0 12 12" width="12" height="12" shape-rendering="crispEdges" aria-hidden="true">
+          <g fill="currentColor">
+            <rect x="2" y="2" width="2" height="2" /><rect x="3" y="3" width="2" height="2" />
+            <rect x="4" y="4" width="2" height="2" /><rect x="5" y="5" width="2" height="2" />
+            <rect x="6" y="6" width="2" height="2" /><rect x="7" y="7" width="2" height="2" />
+            <rect x="8" y="2" width="2" height="2" /><rect x="7" y="3" width="2" height="2" />
+            <rect x="6" y="4" width="2" height="2" /><rect x="4" y="6" width="2" height="2" />
+            <rect x="3" y="7" width="2" height="2" /><rect x="2" y="8" width="2" height="2" />
+          </g>
+        </svg>
+      </button>
     </div>
   </div>
 
